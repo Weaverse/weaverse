@@ -56,7 +56,7 @@ export interface WeaverseNextRootProviderProps {
   initialThemeSettings?: Record<string, unknown>
   /** Active-locale static-text overrides from `loadThemeSettings().merchantOverrides`. */
   merchantOverrides?: Record<string, unknown>
-  /** Public environment values exposed to the theme-settings store. */
+  /** Public environment values from `loadThemeSettings().publicEnv`; Studio reads the storefront token from it. */
   publicEnv?: Record<string, string | undefined>
   /**
    * Theme default locale JSON (`loadThemeSettings().staticContent`). Falls back
@@ -81,7 +81,12 @@ export interface WeaverseNextRootProviderProps {
  *
  * @example
  * ```tsx
- * <WeaverseNextRootProvider initialThemeSettings={theme.theme} themeSchema={theme.schema}>
+ * let theme = await weaverse.loadThemeSettings()
+ * <WeaverseNextRootProvider
+ *   initialThemeSettings={theme.theme}
+ *   publicEnv={theme.publicEnv}
+ *   themeSchema={themeSchema}
+ * >
  *   <Header />
  *   {children}
  *   <Footer />
