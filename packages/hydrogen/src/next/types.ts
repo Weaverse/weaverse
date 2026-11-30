@@ -649,8 +649,11 @@ export interface WeaverseNextThemeSettingsResponse {
   _loadFailed?: boolean
   /** Active-locale static-text overrides. */
   merchantOverrides?: Record<string, unknown>
-  /** Environment values safe to expose to the browser in design mode. */
-  publicEnv?: Record<string, string | undefined>
+  /**
+   * Environment values safe to expose to the browser (`PUBLIC_STORE_DOMAIN`,
+   * `PUBLIC_STOREFRONT_API_TOKEN`). Always returned, in and outside design mode.
+   */
+  publicEnv: Record<string, string | undefined>
   /** Serializable theme schema returned in design mode. */
   schema?: SchemaType | WeaverseNextThemeSchema
   /** Default-locale static content from the theme schema. */

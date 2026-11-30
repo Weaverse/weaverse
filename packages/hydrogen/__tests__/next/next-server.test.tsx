@@ -879,6 +879,50 @@ describe('createWeaverseNextServerClient loadThemeSettings', () => {
       PUBLIC_STOREFRONT_API_TOKEN: '',
     })
   })
+
+  it('should_return_public_env_but_no_schema_outside_design_mode', async () => {
+    let env = {
+      PUBLIC_STORE_DOMAIN: 'shop.example',
+      PUBLIC_STOREFRONT_API_TOKEN: 'public-token',
+    }
+    let client = createWeaverseNextServerClient({
+      components: [heroComponent],
+      projectId: 'proj-123',
+      themeSchema,
+      env,
+      fetch: makeFetch({ theme: {} }),
+      // A root layout gets no search params, so no design-mode signal.
+      requestContext: {},
+    })
+
+    let result = await client.loadThemeSettings()
+
+    expect(result.publicEnv).toEqual(env)
+    expect(result.schema).toBeUndefined()
+  })
+
+  it('should_return_public_env_when_theme_settings_fail_to_load', async () => {
+    let error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    let client = createWeaverseNextServerClient({
+      components: [heroComponent],
+      projectId: 'proj-123',
+      themeSchema,
+      env: { PUBLIC_STORE_DOMAIN: 'shop.example' },
+      fetch: vi
+        .fn()
+        .mockRejectedValue(new Error('boom')) as unknown as typeof fetch,
+      requestContext: {},
+    })
+
+    let result = await client.loadThemeSettings()
+
+    expect(result._loadFailed).toBe(true)
+    expect(result.publicEnv).toEqual({
+      PUBLIC_STORE_DOMAIN: 'shop.example',
+      PUBLIC_STOREFRONT_API_TOKEN: '',
+    })
+    error.mockRestore()
+  })
 })
 
 // ─── 3b. custom pages sitemap helper ─────────────────────────────────

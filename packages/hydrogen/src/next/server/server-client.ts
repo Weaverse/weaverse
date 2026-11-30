@@ -681,6 +681,7 @@ class NextServerClient implements WeaverseNextServerClient {
     let themeSchema = asThemeSchema(this.themeSchema)
     let defaultThemeSettings = generateDataFromSchema(this.themeSchema)
     let staticContent = themeSchema?.i18n?.staticContent
+    let { publicEnv } = this._baseConfigs
 
     try {
       let projectId = await this.resolveProjectId()
@@ -704,7 +705,7 @@ class NextServerClient implements WeaverseNextServerClient {
       ])
 
       if (typeof result !== 'object' || result === null) {
-        result = { theme: defaultThemeSettings }
+        result = { theme: defaultThemeSettings, publicEnv }
       }
 
       if (themeSchema?.settings || themeSchema?.inspector) {
@@ -743,20 +744,20 @@ class NextServerClient implements WeaverseNextServerClient {
                 })),
               }
             : undefined
-        result = {
-          ...result,
-          schema: serializableSchema,
-          publicEnv: this._baseConfigs.publicEnv,
-        }
+        result = { ...result, schema: serializableSchema }
       }
 
-      return result
+      // Always attached: a Next root layout gets no search params, so it never
+      // sees design mode, yet Studio's page selector needs the storefront
+      // token. Both values are public by design.
+      return { ...result, publicEnv }
     } catch (error) {
       let errorDetails = error instanceof Error ? error.message : String(error)
       console.error('Unable to load theme settings', errorDetails)
       return {
         theme: defaultThemeSettings,
         staticContent,
+        publicEnv,
         _error: errorDetails,
         _loadFailed: true,
       }
