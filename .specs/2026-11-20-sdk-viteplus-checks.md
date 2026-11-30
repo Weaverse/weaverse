@@ -2,6 +2,24 @@
 
 Tracking: [Weaverse/pilot#200](https://github.com/Weaverse/pilot/issues/200)
 
+## 2026-11-30: Vite+ 1.8 toolchain contract
+
+Use Vite+ 1.8.0 with its matching core 8.3.8001, Vitest 5.1.1 and tsrs
+7.1.0-beta.tsrs4. Keep each project's package manager, release-age policy,
+formatter and lint scope, hooks, framework builds and deployment entrypoints.
+Only replace a launcher or bundler when its consumers still work.
+
+For the SDK, run the package scripts from their own directories. Build,
+typecheck and development each select five packages; test selects six Vitest
+commands and the Biome placeholder. Registry dependencies are not workspace
+task edges. `build:graph` prints a JSON dry-run plan instead of writing SVG.
+Cache builds and typechecks. Run package tests uncached so their children
+inherit the caller's temporary directory on every platform. Verify a cold
+build, warm restoration of `dist`, source and shared declaration-builder
+invalidation, and concurrent JS
+and declaration rebuilds. Compare test identities, package contents, public
+APIs and the Next client/server split. Keep TypeScript for TypeDoc.
+
 ## Outcome
 
 The SDK monorepo formats and lints with Vite+ (Oxfmt and Oxlint through `vp`), like Builder and Pilot. Biome and ultracite are no longer dependencies, and the lint policy carries over at the same severities. `@weaverse/biome` stays published at 5.8.0 for existing projects, with a deprecation note in its README.

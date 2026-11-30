@@ -25,9 +25,9 @@ Monorepo of SDKs for integrating React/JamStack frameworks (Shopify Hydrogen, Re
 ### Single Package Commands
 
 ```sh
-turbo dev --filter=@weaverse/core
-turbo build --filter=@weaverse/react
-turbo test --filter=@weaverse/hydrogen
+pnpm exec vp run --filter @weaverse/core dev
+pnpm exec vp run --cache --fail-if-no-match --filter @weaverse/react build
+pnpm exec vp run --no-cache --fail-if-no-match --filter @weaverse/hydrogen test
 ```
 
 ## Monorepo Architecture
@@ -36,8 +36,8 @@ turbo test --filter=@weaverse/hydrogen
 
 - **Package manager**: pnpm 12.21.0 (use `pnpm install`, NOT npm/bun install)
 - **Script runner**: pnpm (`pnpm run <script>` from any workspace package)
-- **Test runner**: Vite+ 1.7.0 (`vp test`, exposed via the `vite-plus` catalog dep) — Vitest 5.1.0 under the hood. Package `test` scripts pass `--config ../../vite.config.ts`, because Vite+ 1.7 no longer walks up to the root config from a package directory
-- **Build orchestrator**: Turbo (`turbo.json` defines task pipeline)
+- **Test runner**: Vite+ (`vp test` with the catalog's matching Vitest). Packages without local configuration pass `--config ../../vite.config.ts` because tests run from each package's own directory.
+- **Build orchestrator**: Vite Task. `pnpm run build:graph` prints the package build plan as JSON without building. Put `--filter` before the task name; arguments after it go to the leaf command.
 - **Linting/Formatting:** Vite+ — Oxlint (`vp lint`) and Oxfmt (`vp fmt`), configured in the `lint` and `fmt` blocks of the root `vite.config.ts`. The rule set carries over the retired Biome + ultracite policy at the same severities; the parity ledger is in `.specs/2026-11-20-sdk-viteplus-checks.md`. Lint errors fail; warnings print
 - **Pre-commit hooks**: Lefthook runs `vp fmt` (re-staged) then `vp lint` on staged files
 - **CI**: GitHub Actions on Node 26 — `pnpm run ci` (`vp check`) + `pnpm run typecheck` + `pnpm run test` + `pnpm run package:check`
@@ -116,7 +116,7 @@ Each package `build` runs `vp pack` (Vite+ / tsdown) for JavaScript, then `scrip
 ### TypeScript
 
 - Target: `esnext`, JSX: `react-jsx`, Module resolution: `bundler`
-- Compiler: pinned `tsrs` (TypeScript 7 native). Its published binaries cover macOS arm64 and Linux x64/arm64 (glibc and musl) only, so builds, typecheck and API/package checks need one of those development hosts; Windows and Intel macOS are unsupported for SDK development until a pinned release ships them. Published SDK packages carry no such host restriction. Package `typecheck` scripts run `tsrs --noEmit`; `scripts/build-declarations.mjs` emits declarations with the tsrs CLI. Do not add `tsc`/`tsgo` fallbacks.
+- Compiler: pinned `tsrs` (TypeScript 7 native). Supported development hosts for builds, typecheck and API/package checks remain macOS arm64 and Linux x64/arm64 (glibc and musl). Published SDK packages carry no such host restriction. Package `typecheck` scripts run `tsrs --noEmit`; `scripts/build-declarations.mjs` emits declarations with the tsrs CLI. Do not add `tsc`/`tsgo` fallbacks.
 - Packed consumer checks cover NodeNext, Node16 and Bundler resolution. TypeScript `moduleResolution: Node10` is not a supported consumer mode.
 - Public API gate: `pnpm run api:check` / `api:report` run `scripts/api-reports.mjs`, which builds each published declaration entrypoint's API model on the tsrs checker (`scripts/public-api-model.mjs`, replacing API Extractor and its bundled TypeScript 5.9). It fails on declaration diagnostics, forgotten (unexported but referenced) declarations, unresolved `{@link}` targets, a missing `@packageDocumentation`, undocumented public members and any drift from the committed `api-reports/*.api.md` and runtime-export report. A non-zero exit is a failed gate; regenerate reports only for intentional API changes.
 - `strict: false` but `strictNullChecks: true`
@@ -245,7 +245,7 @@ const TIMEOUT_ERROR = /Request timeout/
 pnpm run test
 
 # Single package
-turbo test --filter=@weaverse/hydrogen
+pnpm exec vp run --no-cache --fail-if-no-match --filter @weaverse/hydrogen test
 
 # Single file
 pnpm exec vp test --run packages/hydrogen/__tests__/weaverse-client.test.ts

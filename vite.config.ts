@@ -412,7 +412,7 @@ export default defineConfig({
     testTimeout: 30_000,
     // Patterns are relative to cwd so they work both from the repo
     // root (`pnpm run test:run` → picks up every package) and from
-    // inside a single package directory (`turbo run test` → cwd is
+    // inside a single package directory (`vp run --filter … test` → cwd is
     // the package).
     include: [
       '**/test/**/*.test.{ts,tsx,js,jsx}',

@@ -57,7 +57,7 @@
   },
   "scripts": {
     "dev": "vp pack --watch --on-success 'node ../../scripts/build-declarations.mjs'",
-    "build": "rimraf dist && vp pack && node ../../scripts/build-declarations.mjs",
+    "build": "(rimraf dist && vp pack && node ../../scripts/build-declarations.mjs)",
     "clean": "rimraf dist",
     "test": "vp test --run",
     "typecheck": "tsrs --noEmit"
