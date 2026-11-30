@@ -315,7 +315,7 @@ export interface WeaverseNextThemeSettingsResponse {
     _error?: string;
     _loadFailed?: boolean;
     merchantOverrides?: Record<string, unknown>;
-    publicEnv?: Record<string, string | undefined>;
+    publicEnv: Record<string, string | undefined>;
     schema?: SchemaType | WeaverseNextThemeSchema;
     staticContent?: Record<string, unknown>;
     theme?: Record<string, unknown>;
