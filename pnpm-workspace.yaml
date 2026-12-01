@@ -32,9 +32,9 @@ minimumReleaseAgeExclude:
 # graph keeps one copy; `vite-plus` is the CLI (`vp`) used by package
 # `test` scripts.
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
-  vitest: 5.1.0
-  vite-plus: 1.7.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest: 5.1.1
+  vite-plus: 1.8.0
 
 verifyDepsBeforeRun: false
 

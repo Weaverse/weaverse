@@ -145,28 +145,20 @@ Application Event
 ## Build & Deployment Pipeline
 
 ```
-MONOREPO ORCHESTRATION (Turbo v2.8.14)
+MONOREPO ORCHESTRATION (Vite Task)
 
-Task Dependencies (turbo.json):
-- build:     dependsOn=["^build"]  → builds dependencies first
-- dev:       dependsOn=["^build"]  → dev watches with build cache
-- test:      dependsOn=["^build"]  → tests after build
-- typecheck: inputs=["packages/**/*.ts"]  → checks all TS files
+pnpm run build / typecheck → core, experiments, hydrogen, react, schema
+pnpm run test              → the same five plus cli and biome (echo only)
+pnpm run dev:pkg           → five concurrent package watchers, uncached
+pnpm run build:graph       → JSON build plan on stdout (no SVG or build)
 
-Command Flow:
-$ pnpm run build (orchestrated by Turbo)
-     │
-     ├─→ @weaverse/core (no deps, builds first)
-     ├─→ @weaverse/schema (no deps)
-     ├─→ @weaverse/biome (no deps)
-     ├─→ @weaverse/i18n (no deps)
-     ├─→ @weaverse/experiments (no deps)
-     │
-     ├─→ @weaverse/react (depends on core)
-     ├─→ @weaverse/cli (no deps)
-     │
-     ├─→ @weaverse/hydrogen (depends on react + schema; React Router and Next.js adapters)
-     └─→ @weaverse/remix (stub)
+The packages consume registry versions of their SDK dependencies, so there
+are no inter-package build prerequisites. Tasks run from each package root.
+Vite Task tracks inputs and restores build and typecheck outputs. Hydrogen's
+clean + two pack configs + declaration pass are grouped so a cached clean
+cannot be replayed independently of the files it removes. Tests run uncached:
+package scripts then inherit the caller's OS temp directory without a
+platform-specific shell assignment.
 
 Each Package Build (`vp pack` for JS, tsrs CLI for declarations):
 - Most packages: `src/index.ts` → CJS/ESM/declarations/maps.

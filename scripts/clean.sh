@@ -8,7 +8,6 @@ done
 targets=(
   "node_modules"
   "pnpm-lock.yaml"
-  ".turbo"
   "dist"
   ".cache"
   "build"

@@ -10,20 +10,20 @@
   ],
   "scripts": {
     "dev": "pnpm run dev:pkg",
-    "dev:pkg": "cross-env LOCAL_DEV=true FORCE_CHANGELOG_SOURCE=remote turbo dev --no-daemon --filter=./packages/*",
+    "dev:pkg": "cross-env LOCAL_DEV=true FORCE_CHANGELOG_SOURCE=remote vp run --concurrency-limit 5 --fail-if-no-match --filter './packages/*' dev",
     "clean": "bash ./scripts/clean.sh",
     "upgrade-packages": "bash ./scripts/upgrade-packages.sh",
     "update-deps": "bash ./scripts/update-deps.sh",
-    "test": "turbo run test",
+    "test": "vp run --no-cache --fail-if-no-match --filter \"./packages/*\" test",
     "test:run": "vp test --run --bail=1",
-    "build": "turbo run build --filter=./packages/*",
-    "build:graph": "turbo run build --graph=repo-graph.svg",
+    "build": "vp run --cache --fail-if-no-match --filter './packages/*' build",
+    "build:graph": "vp run --cache --dry-run --json --fail-if-no-match --filter './packages/*' build",
     "api:docs:test": "node --test scripts/public-api-docs.test.mjs scripts/public-api-model.test.mjs",
     "api:report": "pnpm run api:docs:test && pnpm run build && node scripts/api-reports.mjs --update",
     "api:check": "pnpm run api:docs:test && pnpm run build && node scripts/api-reports.mjs",
     "package:check": "pnpm run api:docs:test && pnpm run build && node scripts/api-reports.mjs && node scripts/check-packed-packages.mjs",
     "postinstall": "lefthook install",
-    "typecheck": "turbo run typecheck --filter=./packages/*",
+    "typecheck": "vp run --cache --fail-if-no-match --filter './packages/*' typecheck",
     "check": "vp check",
     "check:fix": "vp check --fix",
     "check:fix:unsafe": "vp check --fix-dangerously",
@@ -43,8 +43,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "rimraf": "6.1.4",
-    "turbo": "2.11.12",
-    "tsrs": "7.1.0-beta.tsrs2",
+    "tsrs": "7.1.0-beta.tsrs4",
     "typedoc": "0.28.20",
     "typescript": "6.0.3",
     "vite": "catalog:",
@@ -52,8 +51,7 @@
     "vitest": "catalog:"
   },
   "optionalDependencies": {
-    "@esbuild/darwin-x64": "0.28.2",
-    "turbo-darwin-arm64": "2.8.17"
+    "@esbuild/darwin-x64": "0.28.2"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
