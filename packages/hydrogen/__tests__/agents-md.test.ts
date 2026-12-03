@@ -157,4 +157,69 @@ describe('serveAgentsMd', () => {
     // Assert
     expect(String(fetchMock.mock.calls[0][0])).toBe(`${STORE_URL}/llms.txt`)
   })
+
+  it('should_cache_briefly_when_Shopify_fails', async () => {
+    // Arrange
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('timeout')))
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront: createStorefront({ name: 'Demo Store' }),
+    })
+
+    // Assert
+    expect(response.headers.get('cache-control')).toBe('public, max-age=60')
+  })
+
+  it('should_cache_long_when_a_development_store_declines_and_the_shop_loads', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          upstream(
+            '<html>password</html>',
+            'text/html',
+            `${STORE_URL}/password`
+          )
+        )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront: createStorefront({ name: 'Demo Store' }),
+    })
+
+    // Assert
+    expect(response.headers.get('cache-control')).toContain('s-maxage=3600')
+  })
+
+  it('should_link_the_given_origin_when_one_is_passed', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          upstream(
+            `${STORE_URL}/products/a`,
+            'text/markdown',
+            `${STORE_URL}/agents.md`
+          )
+        )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request('http://internal:3000/agents.md'),
+      storefront: createStorefront(),
+      origin: 'https://shop.example.com/',
+    })
+
+    // Assert
+    expect(await response.text()).toBe('https://shop.example.com/products/a')
+  })
 })

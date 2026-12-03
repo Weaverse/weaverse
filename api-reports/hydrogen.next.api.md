@@ -57,6 +57,7 @@ export { SchemaType } from '@weaverse/schema';
 export interface ServeAgentsMdOptions {
     request: Request;
     storefront: AgentsMdStorefront;
+    origin?: string;
 }
 
 export { StudioSelection } from '@weaverse/react';

@@ -27,6 +27,7 @@ export type NextTwitter = NonNullable<Metadata['twitter']>;
 export interface ServeAgentsMdOptions {
     request: Request;
     storefront: AgentsMdStorefront;
+    origin?: string;
 }
 
 export declare class WeaverseError extends Error {

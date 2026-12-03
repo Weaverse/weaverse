@@ -39,6 +39,7 @@ export { SchemaType } from '@weaverse/schema';
 export interface ServeAgentsMdOptions {
     request: Request;
     storefront: AgentsMdStorefront;
+    origin?: string;
 }
 
 export type TranslateFunction = (key: string, variables?: Record<string, string | number>) => string;

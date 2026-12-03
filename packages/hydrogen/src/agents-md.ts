@@ -1,7 +1,10 @@
 const AGENT_FILES = new Set(['agents.md', 'llms.txt', 'llms-full.txt'])
 const UPSTREAM_TIMEOUT_MS = 5000
+const SERVER_ERROR_STATUS = 500
 const CACHE_CONTROL =
   'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+// For a file built after a transient failure, so a recovery shows up soon.
+const SHORT_CACHE_CONTROL = 'public, max-age=60'
 
 const SHOP_QUERY = `#graphql
   query WeaverseAgentsMd {
@@ -48,6 +51,19 @@ export interface ServeAgentsMdOptions {
   request: Request
   /** The Storefront API client for the store. */
   storefront: AgentsMdStorefront
+  /**
+   * The storefront's public origin, such as `https://shop.example.com`, used
+   * for every link in the file. Defaults to the origin of `request.url`; pass
+   * it when a proxy in front of the app changes the request URL.
+   */
+  origin?: string
+}
+
+interface ShopifyAgentFile {
+  /** Shopify's file with its links rewritten, when Shopify served one. */
+  body?: string
+  /** Whether Shopify failed (error, timeout, 5xx) rather than declined. */
+  failed: boolean
 }
 
 /**
@@ -59,7 +75,8 @@ export interface ServeAgentsMdOptions {
  * pointing at the headless storefront instead. When Shopify doesn't serve the
  * file, as on a password-protected development store, it returns a smaller
  * file built from the Storefront API: the shop's name and description, how to
- * reach its UCP profile, the sitemap and its published policies.
+ * reach its UCP profile, the sitemap and its published policies. A file built
+ * after a failure is cached for a minute only, so it is replaced soon.
  *
  * @param options - The request and the Storefront API client.
  * @returns A `text/markdown` response.
@@ -92,33 +109,42 @@ export interface ServeAgentsMdOptions {
 export async function serveAgentsMd({
   request,
   storefront,
+  origin: publicOrigin,
 }: ServeAgentsMdOptions): Promise<Response> {
   let url = new URL(request.url)
+  let { origin } = new URL(publicOrigin ?? url.origin)
   let requested = url.pathname.split('/').pop() ?? ''
   let file = AGENT_FILES.has(requested) ? requested : 'agents.md'
 
-  let body =
-    (await fetchShopifyAgentFile(storefront.storeUrl, file, url.origin)) ??
-    buildAgentsMd(await queryShop(storefront), url.origin)
+  let { body, failed } = await fetchShopifyAgentFile(
+    storefront.storeUrl,
+    file,
+    origin
+  )
+  if (body === undefined) {
+    let shop = await queryShop(storefront)
+    body = buildAgentsMd(shop, origin)
+    failed ||= !shop
+  }
 
   return new Response(request.method === 'HEAD' ? null : body, {
     headers: {
       'content-type': 'text/markdown; charset=utf-8',
-      'cache-control': CACHE_CONTROL,
+      'cache-control': failed ? SHORT_CACHE_CONTROL : CACHE_CONTROL,
     },
   })
 }
 
 /**
  * Shopify's own file, with the Online Store's origins replaced by the
- * storefront's. `null` when Shopify answers with anything but Markdown or
+ * storefront's. No body when Shopify answers with anything but Markdown or
  * plain text, such as the password page of a development store.
  */
 async function fetchShopifyAgentFile(
   storeUrl: string,
   file: string,
   origin: string
-): Promise<string | null> {
+): Promise<ShopifyAgentFile> {
   try {
     let response = await fetch(new URL(`/${file}`, storeUrl), {
       headers: { accept: 'text/markdown, text/plain' },
@@ -126,7 +152,8 @@ async function fetchShopifyAgentFile(
     })
     let type = response.headers.get('content-type') ?? ''
     if (!(response.ok && /^text\/(?:markdown|plain)\b/.test(type))) {
-      return null
+      await response.body?.cancel()
+      return { failed: response.status >= SERVER_ERROR_STATUS }
     }
     // The store URL redirects to the primary Online Store domain, which is
     // where Shopify's file points its links.
@@ -140,10 +167,13 @@ async function fetchShopifyAgentFile(
       `(?:${upstreamOrigins.map(escapeRegExp).join('|')})(?![\\w-]|\\.[\\w-]|:\\d)`,
       'g'
     )
-    return (await response.text()).replace(pattern, origin)
+    return {
+      body: (await response.text()).replace(pattern, origin),
+      failed: false,
+    }
   } catch (error) {
     console.warn('[serveAgentsMd] Shopify agent file unavailable:', { error })
-    return null
+    return { failed: true }
   }
 }
 
