@@ -150,7 +150,9 @@ async function queryShop(
 ): Promise<AgentsMdShop | null> {
   try {
     let result = await storefront.graphql(SHOP_QUERY)
-    return (result as { data?: { shop?: AgentsMdShop } })?.data?.shop ?? null
+    return (
+      (result as { data?: { shop?: AgentsMdShop } } | null)?.data?.shop ?? null
+    )
   } catch (error) {
     console.error('[serveAgentsMd] Failed to query the shop:', { error })
     return null
