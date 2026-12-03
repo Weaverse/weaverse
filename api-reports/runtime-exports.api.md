@@ -40,7 +40,8 @@
     "getNestedKey",
     "getWeaverseStudioCspDirectives",
     "isBrowser",
-    "isIframe"
+    "isIframe",
+    "serveAgentsMd"
   ],
   "@weaverse/hydrogen/react": [
     "useChildInstances",
@@ -65,6 +66,7 @@
     "getWeaverseStudioCspDirectives",
     "isBrowser",
     "isIframe",
+    "serveAgentsMd",
     "useChildInstances",
     "useItemInstance",
     "useParentInstance",
@@ -110,7 +112,8 @@
     "createWeaverseNextServerClient",
     "formatWeaverseNextSeoMetadata",
     "getWeaverseNextSeoMetadata",
-    "getWeaverseStudioCspDirectives"
+    "getWeaverseStudioCspDirectives",
+    "serveAgentsMd"
   ],
   "@weaverse/schema": [
     "BasicInputSchema",

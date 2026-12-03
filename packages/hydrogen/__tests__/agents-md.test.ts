@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { serveAgentsMd } from '../src/agents-md'
+
+const STORE_URL = 'https://demo.myshopify.com'
+const ORIGIN = 'https://demo.example.com'
+
+function createStorefront(shop: unknown = null) {
+  return {
+    storeUrl: STORE_URL,
+    graphql: vi.fn().mockResolvedValue({ data: { shop } }),
+  }
+}
+
+function upstream(body: string, contentType: string, url: string) {
+  let response = new Response(body, {
+    headers: { 'content-type': contentType },
+  })
+  Object.defineProperty(response, 'url', { value: url })
+  return response
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('serveAgentsMd', () => {
+  it('should_point_Shopify_file_links_at_the_storefront_when_Shopify_serves_it', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          upstream(
+            'Shop at https://shop.example.com and GET https://shop.example.com/.well-known/ucp',
+            'text/markdown; charset=utf-8',
+            'https://shop.example.com/agents.md'
+          )
+        )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront: createStorefront(),
+    })
+
+    // Assert
+    expect(await response.text()).toBe(
+      `Shop at ${ORIGIN} and GET ${ORIGIN}/.well-known/ucp`
+    )
+  })
+
+  it('should_build_the_file_from_the_shop_when_Shopify_returns_the_password_page', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          upstream(
+            '<html>password</html>',
+            'text/html; charset=utf-8',
+            `${STORE_URL}/password`
+          )
+        )
+    )
+    let storefront = createStorefront({
+      name: 'Demo Store',
+      description: 'Furniture for small spaces.',
+      privacyPolicy: { title: 'Privacy policy', handle: 'privacy-policy' },
+      termsOfService: null,
+      refundPolicy: { title: 'Refund policy', handle: 'refund-policy' },
+      shippingPolicy: null,
+    })
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/llms.txt`),
+      storefront,
+    })
+
+    // Assert
+    expect(await response.text()).toMatchInlineSnapshot(`
+      "# Agent Instructions — Demo Store
+
+      Furniture for small spaces.
+
+      You can browse products and shop at Demo Store's online store, https://demo.example.com, on your user's behalf.
+
+      ## UCP integration
+
+      This store implements the [Universal Commerce Protocol](https://ucp.dev) for product discovery, carts, and checkout.
+
+      1. **Discover the store** — \`GET https://demo.example.com/.well-known/ucp\` returns its UCP profile, including capabilities and service endpoints.
+      2. **Discover available tools** — Connect to the MCP endpoint advertised in the profile and use \`tools/list\` to retrieve available tools and their schemas.
+      3. **Shop** — Use those tools to find products, manage carts, prepare checkout, and complete buyer-authorized purchases. Place orders and submit payment only with the buyer’s authorization.
+
+      ## Read-only browsing
+
+      - Discover public URLs through \`https://demo.example.com/sitemap.xml\`.
+      - Read product pages at \`/products/{handle}\`.
+      - Browse collections at \`/collections/all\` or \`/collections/{handle}\`.
+
+      ## Store Policies
+      - **Privacy policy**: https://demo.example.com/policies/privacy-policy
+      - **Refund policy**: https://demo.example.com/policies/refund-policy
+      "
+    `)
+  })
+
+  it('should_fetch_the_requested_file_from_Shopify_when_the_path_is_llms_txt', async () => {
+    // Arrange
+    let fetchMock = vi
+      .fn()
+      .mockResolvedValue(upstream('', 'text/markdown', `${STORE_URL}/llms.txt`))
+    vi.stubGlobal('fetch', fetchMock)
+
+    // Act
+    await serveAgentsMd({
+      request: new Request(`${ORIGIN}/llms.txt`),
+      storefront: createStorefront(),
+    })
+
+    // Assert
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${STORE_URL}/llms.txt`)
+  })
+})

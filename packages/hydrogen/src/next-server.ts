@@ -6,6 +6,11 @@
  */
 
 export {
+  type AgentsMdStorefront,
+  type ServeAgentsMdOptions,
+  serveAgentsMd,
+} from './agents-md'
+export {
   formatWeaverseNextSeoMetadata,
   getWeaverseNextSeoMetadata,
   type NextOpenGraph,

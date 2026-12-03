@@ -1,0 +1,199 @@
+const AGENT_FILES = new Set(['agents.md', 'llms.txt', 'llms-full.txt'])
+const UPSTREAM_TIMEOUT_MS = 5000
+const CACHE_CONTROL =
+  'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+
+const SHOP_QUERY = `#graphql
+  query WeaverseAgentsMd {
+    shop {
+      name
+      description
+      privacyPolicy { title handle }
+      termsOfService { title handle }
+      refundPolicy { title handle }
+      shippingPolicy { title handle }
+    }
+  }
+`
+
+interface ShopPolicy {
+  title: string
+  handle: string
+}
+
+interface AgentsMdShop {
+  name: string
+  description?: string | null
+  privacyPolicy?: ShopPolicy | null
+  termsOfService?: ShopPolicy | null
+  refundPolicy?: ShopPolicy | null
+  shippingPolicy?: ShopPolicy | null
+}
+
+/**
+ * The part of Hydrogen's Storefront API client that {@link serveAgentsMd}
+ * uses. Hydrogen's `context.storefront` (React Router) and a client from
+ * `createStorefrontClient` (Next.js) both fit.
+ */
+export interface AgentsMdStorefront {
+  /** The store's own URL, such as `https://my-store.myshopify.com`. */
+  storeUrl: string
+  /** Runs a Storefront API GraphQL query. */
+  graphql: (query: string) => Promise<unknown>
+}
+
+/** Options for {@link serveAgentsMd}. */
+export interface ServeAgentsMdOptions {
+  /** The incoming request for `/agents.md`, `/llms.txt` or `/llms-full.txt`. */
+  request: Request
+  /** The Storefront API client for the store. */
+  storefront: AgentsMdStorefront
+}
+
+/**
+ * Serves the store's agent instructions at `/agents.md`, `/llms.txt` and
+ * `/llms-full.txt` on a headless storefront, as Markdown.
+ *
+ * Shopify generates these files for every Online Store, at the store's
+ * primary Online Store domain. This returns Shopify's file with its URLs
+ * pointing at the headless storefront instead. When Shopify doesn't serve the
+ * file, as on a password-protected development store, it returns a smaller
+ * file built from the Storefront API: the shop's name and description, how to
+ * reach its UCP profile, the sitemap and its published policies.
+ *
+ * @param options - The request and the Storefront API client.
+ * @returns A `text/markdown` response.
+ *
+ * @example
+ * In a React Router theme, add the routes in `app/routes.ts`, such as
+ * `route('agents.md', 'routes/agents-md.ts')` and
+ * `route('llms.txt', 'routes/agents-md.ts', { id: 'llms-txt' })`, then:
+ * ```ts
+ * // app/routes/agents-md.ts
+ * import type { LoaderFunctionArgs } from 'react-router'
+ * import { serveAgentsMd } from '@weaverse/hydrogen/react-router'
+ *
+ * export function loader({ request, context }: LoaderFunctionArgs) {
+ *   return serveAgentsMd({ request, storefront: context.storefront })
+ * }
+ * ```
+ *
+ * In a Next.js theme, add `app/agents.md/route.ts` and `app/llms.txt/route.ts`:
+ * ```ts
+ * import { serveAgentsMd } from '@weaverse/hydrogen/next/server'
+ * import { getStorefront } from '@/lib/storefront'
+ *
+ * export function GET(request: Request) {
+ *   return serveAgentsMd({ request, storefront: getStorefront() })
+ * }
+ * ```
+ * @category Utilities
+ */
+export async function serveAgentsMd({
+  request,
+  storefront,
+}: ServeAgentsMdOptions): Promise<Response> {
+  let url = new URL(request.url)
+  let requested = url.pathname.split('/').pop() ?? ''
+  let file = AGENT_FILES.has(requested) ? requested : 'agents.md'
+
+  let body =
+    (await fetchShopifyAgentFile(storefront.storeUrl, file, url.origin)) ??
+    buildAgentsMd(await queryShop(storefront), url.origin)
+
+  return new Response(request.method === 'HEAD' ? null : body, {
+    headers: {
+      'content-type': 'text/markdown; charset=utf-8',
+      'cache-control': CACHE_CONTROL,
+    },
+  })
+}
+
+/**
+ * Shopify's own file, with the Online Store's origins replaced by the
+ * storefront's. `null` when Shopify answers with anything but Markdown or
+ * plain text, such as the password page of a development store.
+ */
+async function fetchShopifyAgentFile(
+  storeUrl: string,
+  file: string,
+  origin: string
+): Promise<string | null> {
+  try {
+    let response = await fetch(new URL(`/${file}`, storeUrl), {
+      headers: { accept: 'text/markdown, text/plain' },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    })
+    let type = response.headers.get('content-type') ?? ''
+    if (!(response.ok && /^text\/(?:markdown|plain)\b/.test(type))) {
+      return null
+    }
+    let body = await response.text()
+    // The store URL redirects to the primary Online Store domain, which is
+    // where Shopify's file points its links.
+    let upstreamOrigins = new Set([new URL(storeUrl).origin])
+    if (response.url) {
+      upstreamOrigins.add(new URL(response.url).origin)
+    }
+    for (let upstream of upstreamOrigins) {
+      body = body.replaceAll(upstream, origin)
+    }
+    return body
+  } catch (error) {
+    console.warn('[serveAgentsMd] Shopify agent file unavailable:', { error })
+    return null
+  }
+}
+
+async function queryShop(
+  storefront: AgentsMdStorefront
+): Promise<AgentsMdShop | null> {
+  try {
+    let result = await storefront.graphql(SHOP_QUERY)
+    return (result as { data?: { shop?: AgentsMdShop } })?.data?.shop ?? null
+  } catch (error) {
+    console.error('[serveAgentsMd] Failed to query the shop:', { error })
+    return null
+  }
+}
+
+function buildAgentsMd(shop: AgentsMdShop | null, origin: string): string {
+  let name = shop?.name || new URL(origin).hostname
+  let policies = [
+    shop?.privacyPolicy,
+    shop?.termsOfService,
+    shop?.refundPolicy,
+    shop?.shippingPolicy,
+  ].filter((policy): policy is ShopPolicy => Boolean(policy?.handle))
+
+  let sections = [
+    `# Agent Instructions — ${name}`,
+    shop?.description?.trim(),
+    `You can browse products and shop at ${name}'s online store, ${origin}, on your user's behalf.`,
+    [
+      '## UCP integration',
+      '',
+      'This store implements the [Universal Commerce Protocol](https://ucp.dev) for product discovery, carts, and checkout.',
+      '',
+      `1. **Discover the store** — \`GET ${origin}/.well-known/ucp\` returns its UCP profile, including capabilities and service endpoints.`,
+      '2. **Discover available tools** — Connect to the MCP endpoint advertised in the profile and use `tools/list` to retrieve available tools and their schemas.',
+      '3. **Shop** — Use those tools to find products, manage carts, prepare checkout, and complete buyer-authorized purchases. Place orders and submit payment only with the buyer’s authorization.',
+    ].join('\n'),
+    [
+      '## Read-only browsing',
+      '',
+      `- Discover public URLs through \`${origin}/sitemap.xml\`.`,
+      '- Read product pages at `/products/{handle}`.',
+      '- Browse collections at `/collections/all` or `/collections/{handle}`.',
+    ].join('\n'),
+    policies.length > 0 &&
+      [
+        '## Store Policies',
+        ...policies.map(
+          ({ title, handle }) => `- **${title}**: ${origin}/policies/${handle}`
+        ),
+      ].join('\n'),
+  ]
+
+  return `${sections.filter(Boolean).join('\n\n')}\n`
+}

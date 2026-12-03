@@ -15,9 +15,19 @@ import type { ThemeOutline } from '@weaverse/schema';
 import type { ThemeRoutes } from '@weaverse/schema';
 import type { WeaverseElement } from '@weaverse/react';
 
+export interface AgentsMdStorefront {
+    storeUrl: string;
+    graphql: (query: string) => Promise<unknown>;
+}
+
 export type NextOpenGraph = NonNullable<Metadata['openGraph']>;
 
 export type NextTwitter = NonNullable<Metadata['twitter']>;
+
+export interface ServeAgentsMdOptions {
+    request: Request;
+    storefront: AgentsMdStorefront;
+}
 
 export declare class WeaverseError extends Error {
     readonly code: string;
@@ -340,4 +350,6 @@ export declare function formatWeaverseNextSeoMetadata(seo: PageSEOData | null | 
 export declare function getWeaverseNextSeoMetadata(data: WeaverseNextSeoInput): WeaverseNextSeoMetadata;
 
 export declare function getWeaverseStudioCspDirectives(request: Request | URL | string): WeaverseStudioCspDirectives;
+
+export declare function serveAgentsMd(input: ServeAgentsMdOptions): Promise<Response>;
 ```
