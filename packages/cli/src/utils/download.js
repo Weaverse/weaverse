@@ -14,6 +14,42 @@ import { planTemplateFiles } from './template-files.js'
  */
 const TEMPLATE_INTERNAL_FOLDERS = ['.weaverse', '.github']
 
+// Probe the nearest existing destination directory, which may be on a different
+// volume from os.tmpdir(). All probe writes stay in a fresh private directory.
+async function isCaseSensitiveDestination(outputPath) {
+  let directory = path.resolve(outputPath)
+  for (;;) {
+    try {
+      await fs.stat(directory)
+      break
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw error
+      }
+      let parent = path.dirname(directory)
+      if (parent === directory) {
+        throw error
+      }
+      directory = parent
+    }
+  }
+  let probe = await fs.mkdtemp(path.join(directory, '.weaverse-case-'))
+  try {
+    await fs.writeFile(path.join(probe, 'case-probe'), '')
+    try {
+      await fs.stat(path.join(probe, 'CASE-PROBE'))
+      return false
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return true
+      }
+      throw error
+    }
+  } finally {
+    await fs.remove(probe)
+  }
+}
+
 /**
  * Removes Weaverse-internal folders from the output path if they exist
  * @param {string} outputPath - The project output directory
@@ -78,7 +114,11 @@ export async function downloadAndExtractTemplate(
 
     spinner.text = 'Extracting template...'
     let entries = await decompress(buffer)
-    let files = planTemplateFiles(entries, downloadFolder, platform)
+    let caseSensitive =
+      platform !== 'win32' && (await isCaseSensitiveDestination(outputPath))
+    let files = planTemplateFiles(entries, downloadFolder, platform, {
+      caseSensitive,
+    })
     await fs.ensureDir(outputPath)
     stagingPath = await fs.mkdtemp(path.join(outputPath, '.weaverse-template-'))
     // Never extract through existing links, and write all regular targets first.

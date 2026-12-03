@@ -1,23 +1,24 @@
 import path from 'node:path'
 
 const FIRST_PRINTABLE_CHARACTER = 32
-const WINDOWS_DRIVE = /^[a-z]:/i
+const WINDOWS_DRIVE = /^[a-z]:[\\/]/i
 const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
+const WINDOWS_CHARACTERS = /[<>|"?*:]/
 // oxlint-disable no-bitwise -- retain only ordinary permission bits
 const PERMISSION_BITS = 0o777
 
-let invalidCharacters = (name) =>
+let invalidCharacters = (name, platform) =>
   [...name].some(
-    (character) =>
-      character.charCodeAt(0) < FIRST_PRINTABLE_CHARACTER || character === ':'
-  )
+    (character) => character.charCodeAt(0) < FIRST_PRINTABLE_CHARACTER
+  ) ||
+  (platform === 'win32' && WINDOWS_CHARACTERS.test(name))
 
 // ZIP names always use POSIX separators, independently of the host OS.
-let unsafeName = (name) =>
+let unsafeName = (name, platform) =>
   !name ||
   name.startsWith('/') ||
   name.includes('\\') ||
-  invalidCharacters(name) ||
+  invalidCharacters(name, platform) ||
   WINDOWS_DRIVE.test(name) ||
   name
     .split('/')
@@ -26,8 +27,8 @@ let unsafeName = (name) =>
         !part ||
         part === '.' ||
         part === '..' ||
-        /[. ]$/.test(part) ||
-        WINDOWS_DEVICE.test(part)
+        (platform === 'win32' &&
+          (/[. ]$/.test(part) || WINDOWS_DEVICE.test(part)))
     )
 
 /**
@@ -36,27 +37,33 @@ let unsafeName = (name) =>
  * file symlinks so scaffolding requires no elevated symlink privileges.
  * Directory links and link chains are deliberately unsupported.
  */
-export let planTemplateFiles = (entries, folder, platform) => {
-  if (unsafeName(folder) || folder.includes('/')) {
+export let planTemplateFiles = (
+  entries,
+  folder,
+  platform,
+  { caseSensitive = platform !== 'win32' } = {}
+) => {
+  if (unsafeName(folder, platform) || folder.includes('/')) {
     throw new Error('Unsafe template folder')
   }
-  let key = (name) => (platform === 'win32' ? name.toLowerCase() : name)
+  let key = (name) => (caseSensitive ? name : name.toLowerCase())
   let byPath = new Map()
   for (let entry of entries) {
     // These team-only directories are already excluded from scaffolded projects.
     // Do not write them first: they can contain Windows-incompatible filenames.
+    // Match cleanup's filesystem semantics, including case-insensitive volumes.
     if (
       ['.weaverse', '.github'].some(
         (internal) =>
-          entry.path === `${folder}/${internal}` ||
-          entry.path.startsWith(`${folder}/${internal}/`)
+          key(entry.path) === key(`${folder}/${internal}`) ||
+          key(entry.path).startsWith(key(`${folder}/${internal}/`))
       )
     ) {
       continue
     }
     let name = entry.path.replace(/\/$/, '')
     if (
-      unsafeName(name) ||
+      unsafeName(name, platform) ||
       (name !== folder && !name.startsWith(`${folder}/`)) ||
       !['file', 'directory', 'symlink'].includes(entry.type)
     ) {
@@ -85,13 +92,15 @@ export let planTemplateFiles = (entries, folder, platform) => {
       !target ||
       target.startsWith('/') ||
       target.includes('\\') ||
-      invalidCharacters(target) ||
+      invalidCharacters(target, platform) ||
       WINDOWS_DRIVE.test(target)
     ) {
       throw new Error(`Unsafe template link: ${entry.path}`)
     }
     let resolved = path.posix.join(path.posix.dirname(entry.path), target)
     let source = byPath.get(key(resolved))
+    // Retained files may not depend on internal folders omitted from the project.
+    // Such links fail validation, rather than producing a broken scaffold.
     if (!resolved.startsWith(`${folder}/`) || source?.type !== 'file') {
       throw new Error(
         `Invalid template link target: ${entry.path} -> ${target}`
