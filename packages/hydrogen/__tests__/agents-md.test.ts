@@ -56,6 +56,33 @@ describe('serveAgentsMd', () => {
     )
   })
 
+  it('should_rewrite_each_link_once_when_the_storefront_origin_extends_the_Online_Store_origin', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          upstream(
+            `${STORE_URL}/products/a https://shop.example.com/products/b https://shop.example.com.br/c at https://shop.example.com.`,
+            'text/markdown',
+            'https://shop.example.com/agents.md'
+          )
+        )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request('https://shop.example.com.au/agents.md'),
+      storefront: createStorefront(),
+    })
+
+    // Assert
+    expect(await response.text()).toBe(
+      'https://shop.example.com.au/products/a https://shop.example.com.au/products/b https://shop.example.com.br/c at https://shop.example.com.au.'
+    )
+  })
+
   it('should_build_the_file_from_the_shop_when_Shopify_returns_the_password_page', async () => {
     // Arrange
     vi.stubGlobal(

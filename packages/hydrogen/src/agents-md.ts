@@ -128,17 +128,19 @@ async function fetchShopifyAgentFile(
     if (!(response.ok && /^text\/(?:markdown|plain)\b/.test(type))) {
       return null
     }
-    let body = await response.text()
     // The store URL redirects to the primary Online Store domain, which is
     // where Shopify's file points its links.
-    let upstreamOrigins = new Set([new URL(storeUrl).origin])
+    let upstreamOrigins = [new URL(storeUrl).origin]
     if (response.url) {
-      upstreamOrigins.add(new URL(response.url).origin)
+      upstreamOrigins.push(new URL(response.url).origin)
     }
-    for (let upstream of upstreamOrigins) {
-      body = body.replaceAll(upstream, origin)
-    }
-    return body
+    // One pass, so a replaced origin is never matched again, and only whole
+    // hostnames: `shop.example.com` must not match `shop.example.com.br`.
+    let pattern = new RegExp(
+      `(?:${upstreamOrigins.map(escapeRegExp).join('|')})(?![\\w-]|\\.[\\w-]|:\\d)`,
+      'g'
+    )
+    return (await response.text()).replace(pattern, origin)
   } catch (error) {
     console.warn('[serveAgentsMd] Shopify agent file unavailable:', { error })
     return null
@@ -198,4 +200,8 @@ function buildAgentsMd(shop: AgentsMdShop | null, origin: string): string {
   ]
 
   return `${sections.filter(Boolean).join('\n\n')}\n`
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
