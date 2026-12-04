@@ -121,7 +121,8 @@ export async function serveAgentsMd({
   let requested = url.pathname.split('/').pop() ?? ''
   let file = AGENT_FILES.has(requested) ? requested : 'agents.md'
 
-  let { body, failed } = request.headers.has(LOOP_HEADER)
+  let looped = request.headers.has(LOOP_HEADER)
+  let { body, failed } = looped
     ? { body: undefined, failed: true }
     : await fetchShopifyAgentFile(storefront.storeUrl, file, origin)
   if (body === undefined) {
@@ -134,6 +135,8 @@ export async function serveAgentsMd({
     headers: {
       'content-type': 'text/markdown; charset=utf-8',
       'cache-control': failed ? SHORT_CACHE_CONTROL : CACHE_CONTROL,
+      // Tells the outer call that this is our own file, not Shopify's.
+      ...(looped && { [LOOP_HEADER]: '1' }),
     },
   })
 }
@@ -154,6 +157,11 @@ async function fetchShopifyAgentFile(
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     })
     let type = response.headers.get('content-type') ?? ''
+    // Shopify redirected back to this route: build the file here instead.
+    if (response.headers.has(LOOP_HEADER)) {
+      await response.body?.cancel()
+      return { failed: false }
+    }
     if (!(response.ok && /^text\/(?:markdown|plain)\b/.test(type))) {
       await response.body?.cancel()
       let { status } = response

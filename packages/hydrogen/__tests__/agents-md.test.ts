@@ -245,6 +245,36 @@ describe('serveAgentsMd', () => {
     expect(await response.text()).toContain('# Agent Instructions — Demo Store')
   })
 
+  it('should_cache_briefly_when_Shopify_redirects_back_and_the_shop_query_fails', async () => {
+    // Arrange
+    let storefront = {
+      storeUrl: STORE_URL,
+      graphql: vi.fn().mockRejectedValue(new Error('down')),
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: URL, init: RequestInit) =>
+        serveAgentsMd({
+          request: new Request(`${ORIGIN}/agents.md`, {
+            headers: init.headers,
+          }),
+          storefront,
+        })
+      )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront,
+    })
+
+    // Assert
+    expect(response.headers.get('cache-control')).toBe('public, max-age=60')
+    expect(response.headers.has('x-weaverse-agents-md')).toBe(false)
+  })
+
   it('should_cache_briefly_when_Shopify_rate_limits', async () => {
     // Arrange
     vi.stubGlobal(
