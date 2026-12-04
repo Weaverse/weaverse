@@ -13,7 +13,7 @@ const { version: CLI_VERSION } = createRequire(import.meta.url)(
   './package.json'
 )
 
-let argv = yargs(hideBin(process.argv))
+let { argv } = yargs(hideBin(process.argv))
   .version(CLI_VERSION)
   .command('create', 'Create a new project', {
     template: {
@@ -31,7 +31,7 @@ let argv = yargs(hideBin(process.argv))
     },
     'api-base': {
       describe:
-        'Weaverse Builder origin for --pass and partner themes (testing; or WEAVERSE_BUILDER_URL)',
+        'Weaverse Builder origin for theme sources (testing; or WEAVERSE_BUILDER_URL)',
       type: 'string',
       hidden: true,
     },
@@ -47,7 +47,7 @@ let argv = yargs(hideBin(process.argv))
     },
     commit: {
       describe:
-        'Git commit hash to use (defaults to main branch if not specified)',
+        'GitHub commit of a Weaverse template to install (skips the Weaverse release; defaults to the published release, else the main branch)',
       demandOption: false,
       type: 'string',
     },
@@ -96,7 +96,7 @@ let argv = yargs(hideBin(process.argv))
     type: 'boolean',
     description: 'Show help',
   })
-  .help().argv
+  .help()
 
 if (argv._.includes('migrate')) {
   await migrateV6({ dir: argv.dir, dryRun: argv.dryRun })

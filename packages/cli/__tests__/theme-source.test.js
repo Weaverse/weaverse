@@ -38,6 +38,7 @@ const EMPTY_PROJECT_ID_LINE = /^WEAVERSE_PROJECT_ID=$/m
 const GENERATED_SECRET_LINE = /^SESSION_SECRET="[0-9a-f]{64}"$/m
 const PASS = { pass: 'p' }
 const UNKNOWN_TEMPLATE_ERROR = /Template 'Not Valid!' not found/
+const COMMIT_REFUSED_ERROR = /--commit only applies to Weaverse templates/
 
 let sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex')
 
@@ -696,6 +697,21 @@ describe('createPartnerThemeProject', () => {
 
     // Assert
     await expect(creation).rejects.toThrow(UNKNOWN_TEMPLATE_ERROR)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('should_refuse_commit_without_calling_weaverse_for_a_partner_handle', async () => {
+    // Arrange
+    let fetch = vi.fn()
+
+    // Act
+    let creation = createPartnerThemeProject(
+      { template: 'aurora', commit: 'abc1234' },
+      { nonInteractive: true, fetch }
+    )
+
+    // Assert
+    await expect(creation).rejects.toThrow(COMMIT_REFUSED_ERROR)
     expect(fetch).not.toHaveBeenCalled()
   })
 })

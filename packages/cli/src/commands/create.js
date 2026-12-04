@@ -1,14 +1,14 @@
 import chalk from 'chalk'
-import fs from 'fs-extra'
 import { TEMPLATES } from '../constants/templates.js'
 import { promptForMissingOptions } from '../prompts/createPrompts.js'
-import { downloadAndExtractTemplate } from '../utils/download.js'
+import { installTemplateSource } from '../utils/download.js'
 import { createEnvFile, toKebabCase } from '../utils/environment.js'
 import {
   confirmTargetDirectory,
   ensurePackageManager,
   finishProject,
 } from '../utils/project-setup.js'
+import { resolveApiBase } from '../utils/theme-source.js'
 import {
   validateCommitHash,
   validateProjectName,
@@ -34,6 +34,8 @@ export let isNonInteractive = (argv = {}) =>
  * Creates a new Weaverse project from a template, or from a partner theme's
  * source (see {@link createPartnerThemeProject}): with `--pass` for a licensed
  * theme, or `--template=<handle>` naming a free partner theme.
+ * A Weaverse template installs its release published on Weaverse, or its
+ * GitHub source while it isn't published (see {@link installTemplateSource}).
  * Runs fully non-interactively when there's no TTY or `--yes` is passed (so
  * coding agents / CI can drive it): missing `--template` or `--project-id`
  * throws an actionable error instead of hanging, `--project-name` is defaulted,
@@ -41,11 +43,11 @@ export let isNonInteractive = (argv = {}) =>
  * started with `--dev`.
  *
  * @param {Object} argv - Command line arguments object
- * @param {string} [argv.template] - Template name (e.g. 'pilot', 'naturelle', 'aspen', 'maison', 'forward')
+ * @param {string} [argv.template] - Template name (e.g. 'pilot', 'naturelle', 'aspen', 'maison', 'forward') or a free partner theme handle
  * @param {string} [argv.pass] - One-time install pass for a licensed partner theme
  * @param {string} [argv['project-id']] - Weaverse project ID
  * @param {string} [argv['project-name']] - Project folder name
- * @param {string} [argv.commit] - Git commit hash (defaults to main branch)
+ * @param {string} [argv.commit] - GitHub commit of a Weaverse template (skips the Weaverse release)
  * @param {boolean} [argv['no-install']] - Skip dependency installation and dev server
  * @param {boolean} [argv.yes] - Force non-interactive mode (never prompt)
  * @param {boolean} [argv.force] - Overwrite the target directory if it exists
@@ -54,6 +56,10 @@ export let isNonInteractive = (argv = {}) =>
  */
 export let createProject = async (argv) => {
   let nonInteractive = isNonInteractive(argv)
+  // `--template="pilot "` still names the pilot template.
+  let templateArg =
+    typeof argv.template === 'string' ? argv.template.trim() : argv.template
+  let args = { ...argv, template: templateArg }
 
   try {
     // The project folder goes in the current directory: fail before any
@@ -64,15 +70,15 @@ export let createProject = async (argv) => {
     }
 
     let partnerTemplate =
-      argv.template !== undefined &&
-      !TEMPLATES.some((t) => t.name === argv.template)
-    if (argv.pass !== undefined || partnerTemplate) {
-      await createPartnerThemeProject(argv, { nonInteractive })
+      templateArg !== undefined &&
+      !TEMPLATES.some((t) => t.name === templateArg)
+    if (args.pass !== undefined || partnerTemplate) {
+      await createPartnerThemeProject(args, { nonInteractive })
       return true
     }
 
     // Get complete options, prompting only when interactive
-    let options = await promptForMissingOptions(argv, { nonInteractive })
+    let options = await promptForMissingOptions(args, { nonInteractive })
 
     // Validate commit hash if provided
     if (options.commit) {
@@ -114,20 +120,21 @@ export let createProject = async (argv) => {
     let projectName = toKebabCase(options['project-name'])
     let outputPath = `./${projectName}`
 
-    // Overwrite confirmed (via --force or the prompt): clear the directory so
-    // the template extracts cleanly instead of colliding with or leaving
-    // behind stale files from a previous/partial run.
-    if (
-      await confirmTargetDirectory(outputPath, {
-        nonInteractive,
-        force: argv.force,
-      })
-    ) {
-      await fs.emptyDir(outputPath)
-    }
+    // Overwrite confirmed (via --force or the prompt): the directory is
+    // cleared once a source is downloaded, so the template extracts cleanly
+    // instead of colliding with stale files, and a failed download leaves it
+    // untouched.
+    let emptyFirst = await confirmTargetDirectory(outputPath, {
+      nonInteractive,
+      force: argv.force,
+    })
 
     // Create project
-    await downloadAndExtractTemplate(template, outputPath, options.commit)
+    await installTemplateSource(template, outputPath, {
+      commit: options.commit,
+      apiBase: resolveApiBase(argv),
+      emptyFirst,
+    })
     await createEnvFile(outputPath, options['project-id'], {
       sessionSecret: template.framework === 'hydrogen',
     })
@@ -184,13 +191,19 @@ Options:
                         from your Weaverse dashboard (instead of --template)
   --project-id <id>     Your Weaverse project ID
   --project-name <name> Project folder name (optional)
-  --commit <hash>       Git commit hash to use (optional, defaults to main branch)
+  --commit <hash>       Install this GitHub commit of a Weaverse template
+                        (skips the Weaverse release; not for partner themes)
   --no-install          Don't install dependencies automatically
   --dev                 Start the dev server after install
   --yes, -y             Non-interactive: never prompt; fail on missing required options
   --force, -f           Overwrite the target directory if it already exists
   --help                Show this help message
   --version             Show the CLI version
+
+Weaverse templates install the release published on Weaverse, the same source
+the dashboard uses. A template not published there yet, or a run that can't
+reach Weaverse, downloads the template's GitHub main branch instead; the
+"Source:" line says which one was used.
 
 Non-interactive runs (no TTY, CI, or coding agents) never prompt: pass
 --template and --project-id explicitly, and the run fails fast if they're
@@ -200,6 +213,7 @@ Examples:
   npx @weaverse/cli create                                                              # Interactive mode
   npx @weaverse/cli create --template=pilot                                             # Prompt for the rest
   npx @weaverse/cli create --template=pilot --project-id=my-store --project-name=shop   # Full, non-interactive
+  npx @weaverse/cli create --template=pilot --commit=<sha> --project-id=my-store        # A specific GitHub commit
   npx @weaverse/cli create --pass=<pass> --project-id=my-store                          # Licensed partner theme
   npx @weaverse/cli create --template=<partner-handle> --project-id=my-store            # Free partner theme
   `)

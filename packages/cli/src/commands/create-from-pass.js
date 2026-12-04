@@ -77,7 +77,7 @@ let resolveProjectId = async (argv, { nonInteractive, prompt }) => {
  * or the handle of a free partner theme (`--template=<handle>` that is not a
  * Weaverse template). Checked before any request.
  * @param {Object} argv - Command line arguments object
- * @returns {{ credential: { pass: string } | { handle: string }, errors: Record<string, string>, checking: string, accepted: string, rejected: string }}
+ * @returns {{ credential: { pass: string } | { handle: string }, errors: Record<string, string>, checking: string, accepted: string, rejected: string, nextStep?: string }}
  * @throws {Error} On conflicting flags or a malformed value
  */
 let resolveCredential = (argv) => {
@@ -119,6 +119,7 @@ let resolveCredential = (argv) => {
     checking: `Looking up the partner theme "${handle}"...`,
     accepted: `Found the partner theme "${handle}"`,
     rejected: `Partner theme "${handle}" not available`,
+    nextStep: 'Try again.',
   }
 }
 
@@ -152,7 +153,7 @@ export let createPartnerThemeProject = async (
   argv,
   { nonInteractive, fetch, prompt = inquirer.prompt }
 ) => {
-  let { credential, errors, checking, accepted, rejected } =
+  let { credential, errors, checking, accepted, rejected, nextStep } =
     resolveCredential(argv)
 
   // yargs parses `--no-install` as `install: false`; accept both shapes.
@@ -202,6 +203,7 @@ export let createPartnerThemeProject = async (
       url: source.url,
       sha256: source.sha256,
       fetch,
+      nextStep,
     })
     spinner.text = 'Extracting theme source...'
     if (emptyFirst) {
