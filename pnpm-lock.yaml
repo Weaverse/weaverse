@@ -295,8 +295,8 @@ importers:
   packages/hydrogen:
     dependencies:
       '@weaverse/react':
-        specifier: 6.6.1
-        version: 6.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 6.7.0
+        version: 6.7.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@weaverse/schema':
         specifier: 0.20.1
         version: 0.20.1
@@ -326,8 +326,8 @@ importers:
   packages/react:
     dependencies:
       '@weaverse/core':
-        specifier: 6.6.1
-        version: 6.6.1
+        specifier: 6.7.0
+        version: 6.7.0
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -1443,12 +1443,12 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@weaverse/core@6.6.1':
-    resolution: {integrity: sha512-U9PnrWRvpF57kQWp5pqdgnayRenRrWMZKxzWS/T4jsj/1IluDw0y9Q2IPnAYMCwtQqGc0LB5eLhNHIulKSzwMw==}
+  '@weaverse/core@6.7.0':
+    resolution: {integrity: sha512-TFZbpzzHg8b0JBU3kfHfGssIt3187iPwftFBMP1VONinujbZhM0ELq6OOkKEPnwcA3U5K8bI+YR/SzIAehmKVg==}
     engines: {node: '>=18'}
 
-  '@weaverse/react@6.6.1':
-    resolution: {integrity: sha512-O4mzjfwf3MqM8XQnnSBIVfEZoo2HTsqYJuJBuAerTYjSsNP//LabL9MM3hbxWREJ/Ucxotr4ZfvHWcD2kpsP2w==}
+  '@weaverse/react@6.7.0':
+    resolution: {integrity: sha512-OCICQBYQeGpl2eFif38lbbrv4LQVH6vPpM3+ErVU8DzqG3BiZsWEDFHTG2jWT0Wmaa+UsbaqPXyHCr0swMq1uQ==}
     engines: {node: '>=18'}
     peerDependencies:
       react: '>=19'
@@ -3629,11 +3629,11 @@ snapshots:
   '@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0':
     optional: true
 
-  '@weaverse/core@6.6.1': {}
+  '@weaverse/core@6.7.0': {}
 
-  '@weaverse/react@6.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@weaverse/react@6.7.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@weaverse/core': 6.6.1
+      '@weaverse/core': 6.7.0
       clsx: 2.1.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
