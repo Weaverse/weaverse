@@ -82,7 +82,7 @@ archived/
 ### Build Configuration (vp pack + tsrs declarations)
 
 Each package `build` runs `vp pack` (Vite+ / tsdown) for JavaScript, then `scripts/build-declarations.mjs` for types:
-- **Entries**: `src/index.ts` plus package subpath entries (`hydrogen`: `src/react.ts`, `src/react-router.ts`, `src/next.ts`, `src/next-server.ts`, `src/internal.ts`; `schema`: `src/manifest.ts`; `experiments`: `src/server.ts`, `src/react.tsx`)
+- **Entries**: `src/index.ts` plus package subpath entries (`hydrogen`: `src/react.ts`, `src/react-router.ts`, `src/next.ts`, `src/next-server.ts`, `src/internal.ts`, `src/manifest.ts`; `schema`: `src/manifest.ts`; `experiments`: `src/server.ts`, `src/react.tsx`)
 - **Formats**: ESM + CJS with sourcemaps; `vp pack` declaration output is off
 - **Declarations**: emitted by the pinned tsrs CLI into `dist/types/` (`.d.ts` and `.d.cts`, with maps)
 - **Config**: CLI flags in the package `build` script, or `packages/<name>/vite.config.ts` (`pack` block) where options need code (`core`, `hydrogen`: its Next.js client boundary is built as a separate `'use client'` file)

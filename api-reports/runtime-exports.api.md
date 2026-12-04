@@ -233,6 +233,16 @@
     "withWeaverse",
     "z"
   ],
+  "@weaverse/schema/manifest": [
+    "ComponentManifestSchema",
+    "componentManifestJsonSchema",
+    "generateComponentManifest"
+  ],
+  "@weaverse/hydrogen/manifest": [
+    "ComponentManifestSchema",
+    "componentManifestJsonSchema",
+    "generateComponentManifest"
+  ],
   "@weaverse/react": [
     "EventEmitter",
     "StudioSelectionStore",
@@ -257,11 +267,6 @@
     "useSafeExternalStore",
     "useStudioSelection",
     "useWeaverse"
-  ],
-  "@weaverse/schema/manifest": [
-    "ComponentManifestSchema",
-    "componentManifestJsonSchema",
-    "generateComponentManifest"
   ]
 }
 ```

@@ -38,6 +38,11 @@
       "import": "./dist/internal.mjs",
       "require": "./dist/internal.js"
     },
+    "./manifest": {
+      "types": "./dist/types/manifest.d.ts",
+      "import": "./dist/manifest.mjs",
+      "require": "./dist/manifest.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
