@@ -3,7 +3,8 @@ const UPSTREAM_TIMEOUT_MS = 5000
 const SERVER_ERROR_STATUS = 500
 const TOO_MANY_REQUESTS_STATUS = 429
 // Marks our own upstream fetch, so a Shopify redirect back to this route
-// (when the storefront is the primary domain) doesn't fetch again.
+// (when the storefront is the primary domain) doesn't fetch again. Anyone can
+// send it, so a request that has it gets the short cache only.
 const LOOP_HEADER = 'x-weaverse-agents-md'
 const CACHE_CONTROL =
   'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
@@ -121,7 +122,7 @@ export async function serveAgentsMd({
   let file = AGENT_FILES.has(requested) ? requested : 'agents.md'
 
   let { body, failed } = request.headers.has(LOOP_HEADER)
-    ? { body: undefined, failed: false }
+    ? { body: undefined, failed: true }
     : await fetchShopifyAgentFile(storefront.storeUrl, file, origin)
   if (body === undefined) {
     let shop = await queryShop(storefront)

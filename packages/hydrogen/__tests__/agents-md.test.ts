@@ -266,4 +266,22 @@ describe('serveAgentsMd', () => {
     // Assert
     expect(response.headers.get('cache-control')).toBe('public, max-age=60')
   })
+
+  it('should_cache_briefly_when_the_request_has_the_loop_header', async () => {
+    // Arrange
+    let fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`, {
+        headers: { 'x-weaverse-agents-md': '1' },
+      }),
+      storefront: createStorefront({ name: 'Demo Store' }),
+    })
+
+    // Assert
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(response.headers.get('cache-control')).toBe('public, max-age=60')
+  })
 })
