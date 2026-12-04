@@ -222,4 +222,48 @@ describe('serveAgentsMd', () => {
     // Assert
     expect(await response.text()).toBe('https://shop.example.com/products/a')
   })
+
+  it('should_fetch_Shopify_once_when_Shopify_redirects_back_to_the_storefront', async () => {
+    // Arrange
+    let storefront = createStorefront({ name: 'Demo Store' })
+    let fetchMock = vi.fn((_url: URL, init: RequestInit) =>
+      serveAgentsMd({
+        request: new Request(`${ORIGIN}/agents.md`, { headers: init.headers }),
+        storefront,
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront,
+    })
+
+    // Assert
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(await response.text()).toContain('# Agent Instructions — Demo Store')
+  })
+
+  it('should_cache_briefly_when_Shopify_rate_limits', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('rate limited', {
+          status: 429,
+          headers: { 'content-type': 'text/plain' },
+        })
+      )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront: createStorefront({ name: 'Demo Store' }),
+    })
+
+    // Assert
+    expect(response.headers.get('cache-control')).toBe('public, max-age=60')
+  })
 })

@@ -1,6 +1,10 @@
 const AGENT_FILES = new Set(['agents.md', 'llms.txt', 'llms-full.txt'])
 const UPSTREAM_TIMEOUT_MS = 5000
 const SERVER_ERROR_STATUS = 500
+const TOO_MANY_REQUESTS_STATUS = 429
+// Marks our own upstream fetch, so a Shopify redirect back to this route
+// (when the storefront is the primary domain) doesn't fetch again.
+const LOOP_HEADER = 'x-weaverse-agents-md'
 const CACHE_CONTROL =
   'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
 // For a file built after a transient failure, so a recovery shows up soon.
@@ -62,7 +66,7 @@ export interface ServeAgentsMdOptions {
 interface ShopifyAgentFile {
   /** Shopify's file with its links rewritten, when Shopify served one. */
   body?: string
-  /** Whether Shopify failed (error, timeout, 5xx) rather than declined. */
+  /** Whether Shopify failed (error, timeout, 429, 5xx) rather than declined. */
   failed: boolean
 }
 
@@ -116,11 +120,9 @@ export async function serveAgentsMd({
   let requested = url.pathname.split('/').pop() ?? ''
   let file = AGENT_FILES.has(requested) ? requested : 'agents.md'
 
-  let { body, failed } = await fetchShopifyAgentFile(
-    storefront.storeUrl,
-    file,
-    origin
-  )
+  let { body, failed } = request.headers.has(LOOP_HEADER)
+    ? { body: undefined, failed: false }
+    : await fetchShopifyAgentFile(storefront.storeUrl, file, origin)
   if (body === undefined) {
     let shop = await queryShop(storefront)
     body = buildAgentsMd(shop, origin)
@@ -147,13 +149,17 @@ async function fetchShopifyAgentFile(
 ): Promise<ShopifyAgentFile> {
   try {
     let response = await fetch(new URL(`/${file}`, storeUrl), {
-      headers: { accept: 'text/markdown, text/plain' },
+      headers: { accept: 'text/markdown, text/plain', [LOOP_HEADER]: '1' },
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     })
     let type = response.headers.get('content-type') ?? ''
     if (!(response.ok && /^text\/(?:markdown|plain)\b/.test(type))) {
       await response.body?.cancel()
-      return { failed: response.status >= SERVER_ERROR_STATUS }
+      let { status } = response
+      return {
+        failed:
+          status === TOO_MANY_REQUESTS_STATUS || status >= SERVER_ERROR_STATUS,
+      }
     }
     // The store URL redirects to the primary Online Store domain, which is
     // where Shopify's file points its links.
