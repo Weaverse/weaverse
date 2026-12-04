@@ -13,7 +13,7 @@ const GET_NEW_COMMAND =
 
 /**
  * What to tell the user for each `error` code the theme-source endpoint
- * returns. Every message ends with the next step to take.
+ * returns for a one-time pass. Every message ends with the next step to take.
  */
 export const THEME_SOURCE_ERRORS = {
   invalid_pass: `This install pass is not valid. Check that you copied the whole command. ${GET_NEW_COMMAND}`,
@@ -25,6 +25,35 @@ export const THEME_SOURCE_ERRORS = {
     'Too many install attempts. Wait a minute, then try again with a new install command.',
   not_found: `The theme source could not be found. ${GET_NEW_COMMAND}`,
 }
+
+/**
+ * The same, for a free partner theme asked for by handle
+ * (`--template=<handle>`), where there is no pass to renew.
+ * @param {string} handle
+ * @param {string[]} templateNames - Weaverse template names, for the hint
+ * @returns {Record<string, string>}
+ */
+export let themeHandleErrors = (handle, templateNames) => ({
+  not_found: `No Weaverse template or free partner theme is named "${handle}". Weaverse templates: ${templateNames.join(', ')}. Browse partner themes at https://weaverse.io/themes`,
+  not_free: `"${handle}" is a paid partner theme. Buy it at https://weaverse.io/themes/${handle}, then create a project from it in your Weaverse dashboard to get its install command.`,
+  rate_limited: 'Too many install attempts. Wait a minute, then try again.',
+})
+
+/**
+ * A failed theme-source request. `code` is the endpoint's `error` code, or
+ * `unreachable` (no response), `http_error` (an error status without a code)
+ * or `unexpected_response` (a success body without the source fields).
+ * `status` is the HTTP status when there was a response.
+ * @typedef {Error & { code: string, status: number | null }} ThemeSourceError
+ */
+
+/**
+ * @param {string} message - User-facing message
+ * @param {{ code: string, status?: number | null, cause?: unknown }} details
+ * @returns {ThemeSourceError}
+ */
+let themeSourceError = (message, { code, status = null, cause }) =>
+  Object.assign(new Error(message, { cause }), { code, status })
 
 const SHA256_HEX = /^[0-9a-f]{64}$/i
 const WINDOWS_DRIVE = /^[a-z]:/i
@@ -65,19 +94,24 @@ export let resolveApiBase = (argv = {}, env = process.env) =>
   )
 
 /**
- * Exchanges a one-time install pass for a short-lived download of the theme
- * source. The pass is consumed by this call, whatever happens afterwards.
+ * Exchanges a credential for a short-lived download of a partner theme's
+ * source: a one-time install pass (spent by this call, whatever happens
+ * afterwards), or the handle of a free partner theme.
  * @param {Object} options
  * @param {string} options.apiBase - Builder origin
- * @param {string} options.pass - One-time install pass
+ * @param {{ pass: string } | { handle: string }} options.credential
+ * @param {Record<string, string>} [options.errors] - Message per error code
  * @param {typeof nodeFetch} [options.fetch]
+ * @param {AbortSignal} [options.signal] - Aborts the request (a timeout)
  * @returns {Promise<{ url: string, handle: string, fileName: string, sha256: string, revisionId: string }>}
- * @throws {Error} With a user-facing message for every failure
+ * @throws {ThemeSourceError} With a user-facing message for every failure
  */
 export let requestThemeSource = async ({
   apiBase,
-  pass,
+  credential,
+  errors = THEME_SOURCE_ERRORS,
   fetch = nodeFetch,
+  signal,
 }) => {
   let response
   try {
@@ -87,27 +121,40 @@ export let requestThemeSource = async ({
         'content-type': 'application/json',
         accept: 'application/json',
       },
-      body: JSON.stringify({ pass }),
+      body: JSON.stringify(credential),
+      signal,
     })
   } catch (error) {
-    throw new Error(`Could not reach Weaverse at ${apiBase}: ${error.message}`)
+    throw themeSourceError(
+      `Could not reach Weaverse at ${apiBase}: ${error.message}`,
+      { code: 'unreachable', cause: error }
+    )
   }
 
   let body = null
   try {
     body = await response.json()
-  } catch {
+  } catch (error) {
+    // A timeout can fire while the body is read: Weaverse did not answer.
+    if (signal?.aborted) {
+      throw themeSourceError(
+        `Could not reach Weaverse at ${apiBase}: ${error.message}`,
+        { code: 'unreachable', cause: error }
+      )
+    }
     // Not JSON: handled below as an unexpected response.
   }
 
   if (!response.ok) {
-    let message = THEME_SOURCE_ERRORS[body?.error]
-    if (message) {
-      throw new Error(message)
+    let code = typeof body?.error === 'string' ? body.error : 'http_error'
+    let message = Object.hasOwn(errors, code) ? errors[code] : null
+    if (!message) {
+      message =
+        'pass' in credential
+          ? `Weaverse could not provide the theme source (HTTP ${response.status}). ${GET_NEW_COMMAND}`
+          : `Weaverse could not provide the theme source (HTTP ${response.status}). Try again later.`
     }
-    throw new Error(
-      `Weaverse could not provide the theme source (HTTP ${response.status}). ${GET_NEW_COMMAND}`
-    )
+    throw themeSourceError(message, { code, status: response.status })
   }
 
   let valid =
@@ -119,8 +166,9 @@ export let requestThemeSource = async ({
     typeof body.sha256 === 'string' &&
     SHA256_HEX.test(body.sha256)
   if (!valid) {
-    throw new Error(
-      'Weaverse returned an unexpected response for the theme source. Update the CLI (npx @weaverse/cli@latest) and try again with a new install command.'
+    throw themeSourceError(
+      `Weaverse returned an unexpected response for the theme source. Update the CLI (npx @weaverse/cli@latest) and try again${'pass' in credential ? ' with a new install command' : ''}.`,
+      { code: 'unexpected_response', status: response.status }
     )
   }
   return body
@@ -133,21 +181,29 @@ export let requestThemeSource = async ({
  * @param {string} options.url - Presigned download URL
  * @param {string} options.sha256 - Expected hex SHA-256 of the zip bytes
  * @param {typeof nodeFetch} [options.fetch]
+ * @param {string} [options.nextStep] - What to do after a failure: get a new
+ *   install command (a pass), or simply try again (a handle)
  * @returns {Promise<Buffer>} The verified zip bytes
  * @throws {Error} When the download fails or the checksum doesn't match
  */
-export let downloadThemeSource = async ({ url, sha256, fetch = nodeFetch }) => {
+export let downloadThemeSource = async ({
+  url,
+  sha256,
+  fetch = nodeFetch,
+  nextStep = GET_NEW_COMMAND,
+}) => {
   let response
   try {
     response = await fetch(url)
   } catch (error) {
     throw new Error(
-      `Could not download the theme source: ${error.message}. ${GET_NEW_COMMAND}`
+      `Could not download the theme source: ${error.message}. ${nextStep}`,
+      { cause: error }
     )
   }
   if (!response.ok) {
     throw new Error(
-      `Could not download the theme source (HTTP ${response.status}). The download link lasts 2 minutes. ${GET_NEW_COMMAND}`
+      `Could not download the theme source (HTTP ${response.status}). The download link lasts 2 minutes. ${nextStep}`
     )
   }
 
@@ -155,7 +211,7 @@ export let downloadThemeSource = async ({ url, sha256, fetch = nodeFetch }) => {
   let actual = createHash('sha256').update(buffer).digest('hex')
   if (actual !== sha256.toLowerCase()) {
     throw new Error(
-      `The downloaded theme source failed its integrity check (expected SHA-256 ${sha256.toLowerCase()}, got ${actual}). Nothing was extracted. ${GET_NEW_COMMAND}`
+      `The downloaded theme source failed its integrity check (expected SHA-256 ${sha256.toLowerCase()}, got ${actual}). Nothing was extracted. ${nextStep}`
     )
   }
   return buffer
@@ -320,7 +376,8 @@ export let extractThemeSource = async (
   } catch (error) {
     if (error instanceof LimitError) {
       throw new Error(
-        `The theme source is too large: ${error.message}. Nothing was extracted. Contact the theme's partner.`
+        `The theme source is too large: ${error.message}. Nothing was extracted. Contact the theme's partner.`,
+        { cause: error }
       )
     }
     throw new Error(
