@@ -288,7 +288,9 @@ export interface WeaverseNextThemeSchema {
   inspector?: (InspectorGroup | WeaverseNextThemeSchemaGroup)[]
   /**
    * Settings groups listed in the Studio Page Outline, keyed by area. See
-   * `ThemeOutline`.
+   * `ThemeOutline`. To let Studio highlight and select a group's DOM, spread
+   * `getThemeElementProps('Header')` on the element that renders it; it is
+   * server-safe, so Server Components can use it too.
    */
   outline?: ThemeOutline
   /**

@@ -10,10 +10,15 @@
 export {
   type BasicInput,
   createSchema,
+  getThemeElementId,
+  getThemeElementProps,
   IMAGES_PLACEHOLDERS,
   type InspectorGroup,
   type PageType,
   type SchemaType,
+  THEME_ELEMENT_ATTRIBUTE,
+  type ThemeElementProps,
+  type ThemeOutline,
 } from '@weaverse/schema'
 export type * from './index'
 // Types the exports above reference, public now that the adapter lives here.

@@ -62,6 +62,12 @@ export interface ServeAgentsMdOptions {
 
 export { StudioSelection } from '@weaverse/react';
 
+export { THEME_ELEMENT_ATTRIBUTE } from '@weaverse/schema';
+
+export { ThemeElementProps } from '@weaverse/schema';
+
+export { ThemeOutline } from '@weaverse/schema';
+
 export type TranslateFunction = (key: string, variables?: Record<string, string | number>) => string;
 
 export declare function TranslationProvider(input: TranslationProviderProps): import("react").JSX.Element;
@@ -513,6 +519,10 @@ export declare function formatWeaverseNextSeoMetadata(seo: PageSEOData | null | 
 export declare function generateDataFromSchema(schema: WeaverseComponentSchema | WeaverseThemeSchema): Record<string, any>;
 
 export declare function getNestedKey(obj: Record<string, unknown>, path: string, fallback?: string): string | undefined;
+
+export { getThemeElementId } from '@weaverse/schema';
+
+export { getThemeElementProps } from '@weaverse/schema';
 
 export declare function getWeaverseNextSeoMetadata(data: WeaverseNextSeoInput): WeaverseNextSeoMetadata;
 

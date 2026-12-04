@@ -474,8 +474,8 @@ export interface WeaverseI18n extends ShopifyLocale {
  * of `settings` because its rules are fixed by the theme author rather than
  * edited by merchants. `outline` lists settings groups in Studio's Page
  * Outline, keyed by area: `header` and `aside` render above the page
- * sections, every other key below them. `routes` and `outline` take the
- * `ThemeRoutes` and `ThemeOutline` types from `@weaverse/schema`.
+ * sections, every other key below them. `routes` takes the `ThemeRoutes`
+ * type from `@weaverse/schema`; `outline` takes `ThemeOutline`.
  *
  * @example
  * ```ts
@@ -556,11 +556,10 @@ export interface WeaverseThemeSchema {
    * are settings `group` names, matched case-insensitively. `header` and
    * `aside` render above the page sections, in that order; every other key,
    * `footer` included, renders below them in declaration order. See
-   * `ThemeOutline` in `@weaverse/schema`.
+   * `ThemeOutline`.
    *
    * To let Studio highlight and select a group's DOM, spread
-   * `getThemeElementProps('Header')` (from `@weaverse/schema`) on the element
-   * that renders it.
+   * `getThemeElementProps('Header')` on the element that renders it.
    *
    * @example
    * ```ts
