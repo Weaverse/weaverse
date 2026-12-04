@@ -27,6 +27,11 @@ import type { WeaverseElement } from '@weaverse/react';
 import type { WeaverseProjectDataType } from '@weaverse/react';
 import type { WeaverseResourcePickerData } from '@weaverse/react';
 
+export interface AgentsMdStorefront {
+    storeUrl: string;
+    graphql: (query: string) => Promise<unknown>;
+}
+
 export { BasicInput } from '@weaverse/schema';
 
 export type BuilderApiCacheTarget = 'custom-pages' | 'merchant-overrides' | 'project' | 'theme-settings';
@@ -87,6 +92,12 @@ export interface RouteLoaderArgs extends Omit<LoaderFunctionArgs, 'context'> {
 }
 
 export { SchemaType } from '@weaverse/schema';
+
+export interface ServeAgentsMdOptions {
+    request: Request;
+    storefront: AgentsMdStorefront;
+    origin?: string;
+}
 
 export { StudioSelection } from '@weaverse/react';
 
@@ -397,6 +408,8 @@ export declare function getWeaverseStudioCspDirectives(request: Request | URL | 
 export { isBrowser } from '@weaverse/core';
 
 export { isIframe } from '@weaverse/core';
+
+export declare function serveAgentsMd(input: ServeAgentsMdOptions): Promise<Response>;
 
 export { useChildInstances } from '@weaverse/react';
 

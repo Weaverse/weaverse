@@ -14,6 +14,11 @@ import type { ThemeRoutes } from '@weaverse/schema';
 import type { WeaverseProjectDataType } from '@weaverse/react';
 import type { WeaverseResourcePickerData } from '@weaverse/react';
 
+export interface AgentsMdStorefront {
+    storeUrl: string;
+    graphql: (query: string) => Promise<unknown>;
+}
+
 export { BasicInput } from '@weaverse/schema';
 
 export type ComponentDataValue = string | number | boolean | undefined | null;
@@ -30,6 +35,12 @@ export interface PublicEnv {
 }
 
 export { SchemaType } from '@weaverse/schema';
+
+export interface ServeAgentsMdOptions {
+    request: Request;
+    storefront: AgentsMdStorefront;
+    origin?: string;
+}
 
 export type TranslateFunction = (key: string, variables?: Record<string, string | number>) => string;
 
@@ -211,4 +222,6 @@ export declare function getWeaverseStudioCspDirectives(request: Request | URL | 
 export { isBrowser } from '@weaverse/core';
 
 export { isIframe } from '@weaverse/core';
+
+export declare function serveAgentsMd(input: ServeAgentsMdOptions): Promise<Response>;
 ```

@@ -17,6 +17,11 @@ export {
   type PageType,
   type SchemaType,
 } from '@weaverse/schema'
+export {
+  type AgentsMdStorefront,
+  type ServeAgentsMdOptions,
+  serveAgentsMd,
+} from './agents-md'
 export type { TranslateFunction } from './hooks/translation-context'
 export {
   type ComponentDataValue,

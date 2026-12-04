@@ -21,6 +21,11 @@ import type { WeaverseElement } from '@weaverse/react';
 import type { WeaverseProjectDataType } from '@weaverse/react';
 import type { WeaverseResourcePickerData } from '@weaverse/react';
 
+export interface AgentsMdStorefront {
+    storeUrl: string;
+    graphql: (query: string) => Promise<unknown>;
+}
+
 export { BasicInput } from '@weaverse/schema';
 
 export type ComponentDataValue = string | number | boolean | undefined | null;
@@ -48,6 +53,12 @@ export interface PublicEnv {
 }
 
 export { SchemaType } from '@weaverse/schema';
+
+export interface ServeAgentsMdOptions {
+    request: Request;
+    storefront: AgentsMdStorefront;
+    origin?: string;
+}
 
 export { StudioSelection } from '@weaverse/react';
 
@@ -512,6 +523,8 @@ export declare function interpolate(template: string, variables?: Record<string,
 export declare let isBrowser: boolean;
 
 export declare let isIframe: boolean;
+
+export declare function serveAgentsMd(input: ServeAgentsMdOptions): Promise<Response>;
 
 export { useChildInstances } from '@weaverse/react';
 
