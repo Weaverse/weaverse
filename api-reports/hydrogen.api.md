@@ -42,12 +42,6 @@ export interface ServeAgentsMdOptions {
     origin?: string;
 }
 
-export { THEME_ELEMENT_ATTRIBUTE } from '@weaverse/schema';
-
-export { ThemeElementProps } from '@weaverse/schema';
-
-export { ThemeOutline } from '@weaverse/schema';
-
 export type TranslateFunction = (key: string, variables?: Record<string, string | number>) => string;
 
 export declare class TranslationStore {
@@ -222,8 +216,6 @@ export { createSchema } from '@weaverse/schema';
 export declare function generateDataFromSchema(schema: WeaverseComponentSchema | WeaverseThemeSchema): Record<string, any>;
 
 export declare function getNestedKey(obj: Record<string, unknown>, path: string, fallback?: string): string | undefined;
-
-export { getThemeElementId } from '@weaverse/schema';
 
 export { getThemeElementProps } from '@weaverse/schema';
 

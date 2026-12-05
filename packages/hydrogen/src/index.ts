@@ -12,15 +12,11 @@ export { isBrowser, isIframe } from '@weaverse/react'
 export {
   type BasicInput,
   createSchema,
-  getThemeElementId,
   getThemeElementProps,
   IMAGES_PLACEHOLDERS,
   type InspectorGroup,
   type PageType,
   type SchemaType,
-  THEME_ELEMENT_ATTRIBUTE,
-  type ThemeElementProps,
-  type ThemeOutline,
 } from '@weaverse/schema'
 export {
   type AgentsMdStorefront,
