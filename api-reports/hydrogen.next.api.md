@@ -514,6 +514,8 @@ export declare function generateDataFromSchema(schema: WeaverseComponentSchema |
 
 export declare function getNestedKey(obj: Record<string, unknown>, path: string, fallback?: string): string | undefined;
 
+export { getThemeElementProps } from '@weaverse/schema';
+
 export declare function getWeaverseNextSeoMetadata(data: WeaverseNextSeoInput): WeaverseNextSeoMetadata;
 
 export declare function getWeaverseStudioCspDirectives(request: Request | URL | string): WeaverseStudioCspDirectives;

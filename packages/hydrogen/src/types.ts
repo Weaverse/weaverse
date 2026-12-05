@@ -559,8 +559,7 @@ export interface WeaverseThemeSchema {
    * `ThemeOutline` in `@weaverse/schema`.
    *
    * To let Studio highlight and select a group's DOM, spread
-   * `getThemeElementProps('Header')` (from `@weaverse/schema`) on the element
-   * that renders it.
+   * `getThemeElementProps('Header')` on the element that renders it.
    *
    * @example
    * ```ts

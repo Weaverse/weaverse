@@ -12,6 +12,7 @@ export { isBrowser, isIframe } from '@weaverse/react'
 export {
   type BasicInput,
   createSchema,
+  getThemeElementProps,
   IMAGES_PLACEHOLDERS,
   type InspectorGroup,
   type PageType,

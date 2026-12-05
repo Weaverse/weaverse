@@ -401,6 +401,8 @@ export declare function getNestedKey(obj: Record<string, unknown>, path: string,
 
 export declare function getSelectedProductOptions(request: Request): SelectedOption[];
 
+export { getThemeElementProps } from '@weaverse/schema';
+
 export declare function getWeaverseSeoMeta(data: WeaverseSeoInput): MetaDescriptor[];
 
 export declare function getWeaverseStudioCspDirectives(request: Request | URL | string): WeaverseStudioCspDirectives;
