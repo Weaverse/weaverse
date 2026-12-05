@@ -82,7 +82,7 @@ archived/
 ### Build Configuration (vp pack + tsrs declarations)
 
 Each package `build` runs `vp pack` (Vite+ / tsdown) for JavaScript, then `scripts/build-declarations.mjs` for types:
-- **Entries**: `src/index.ts` plus package subpath entries (`hydrogen`: `src/react.ts`, `src/react-router.ts`, `src/next.ts`, `src/next-server.ts`, `src/internal.ts`; `schema`: `src/manifest.ts`; `experiments`: `src/server.ts`, `src/react.tsx`)
+- **Entries**: `src/index.ts` plus package subpath entries (`hydrogen`: `src/react.ts`, `src/react-router.ts`, `src/next.ts`, `src/next-server.ts`, `src/internal.ts`, `src/manifest.ts`; `schema`: `src/manifest.ts`; `experiments`: `src/server.ts`, `src/react.tsx`)
 - **Formats**: ESM + CJS with sourcemaps; `vp pack` declaration output is off
 - **Declarations**: emitted by the pinned tsrs CLI into `dist/types/` (`.d.ts` and `.d.cts`, with maps)
 - **Config**: CLI flags in the package `build` script, or `packages/<name>/vite.config.ts` (`pack` block) where options need code (`core`, `hydrogen`: its Next.js client boundary is built as a separate `'use client'` file)
@@ -119,6 +119,7 @@ Each package `build` runs `vp pack` (Vite+ / tsdown) for JavaScript, then `scrip
 - Compiler: pinned `tsrs` (TypeScript 7 native). Supported development hosts for builds, typecheck and API/package checks remain macOS arm64 and Linux x64/arm64 (glibc and musl). Published SDK packages carry no such host restriction. Package `typecheck` scripts run `tsrs --noEmit`; `scripts/build-declarations.mjs` emits declarations with the tsrs CLI. Do not add `tsc`/`tsgo` fallbacks.
 - Packed consumer checks cover NodeNext, Node16 and Bundler resolution. TypeScript `moduleResolution: Node10` is not a supported consumer mode.
 - Public API gate: `pnpm run api:check` / `api:report` run `scripts/api-reports.mjs`, which builds each published declaration entrypoint's API model on the tsrs checker (`scripts/public-api-model.mjs`, replacing API Extractor and its bundled TypeScript 5.9). It fails on declaration diagnostics, forgotten (unexported but referenced) declarations, unresolved `{@link}` targets, a missing `@packageDocumentation`, undocumented public members and any drift from the committed `api-reports/*.api.md` and runtime-export report. A non-zero exit is a failed gate; regenerate reports only for intentional API changes.
+- **Export only what a consumer uses.** Every new public export, from a package entry or re-exported from another `@weaverse/*` package, must name a real consumer (a theme, Pilot, Builder or tooling) in the PR description. Re-export the specific names that consumer imports, never `export *` from another package, and don't add helper types, constants or variants "for completeness": callers get parameter and return types through the function signature. Studio-only helpers stay in the package that defines them (Builder imports them from there). A regenerated API report is not a review: the reviewer checks each added line in `api-reports/` against a named consumer.
 - `strict: false` but `strictNullChecks: true`
 - Use `type` keyword for type-only imports: `import type { Foo } from 'bar'`
 - Prefer interfaces over type aliases for object shapes

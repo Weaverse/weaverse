@@ -236,6 +236,9 @@
     "withWeaverse",
     "z"
   ],
+  "@weaverse/hydrogen/manifest": [
+    "generateComponentManifest"
+  ],
   "@weaverse/react": [
     "EventEmitter",
     "StudioSelectionStore",

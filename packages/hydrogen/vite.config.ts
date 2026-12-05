@@ -38,6 +38,7 @@ export default defineConfig({
         'src/next.ts',
         'src/next-server.ts',
         'src/internal.ts',
+        'src/manifest.ts',
       ],
       // The boundary import must name the built file of the same format.
       inputOptions: (options, format) => ({

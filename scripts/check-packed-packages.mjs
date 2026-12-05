@@ -288,6 +288,12 @@ const NEXT_CLIENT_BOUNDARY = /^next-client-boundary\.m?js$/
 const NEXT_CLIENT_ONLY_CODE =
   /\bcreateContext\b|@weaverse\/react|['"]react['"]|['"]react\/jsx-runtime['"]|['"]next\/navigation['"]/
 const USE_CLIENT_FIRST = /^\s*['"]use client['"]/
+// The component manifest generator is build-time tooling. Only these entries
+// may expose it, so storefront code never loads it.
+const MANIFEST_ENTRIES = new Set([
+  '@weaverse/schema/manifest',
+  '@weaverse/hydrogen/manifest',
+])
 const HYDROGEN_NEXT_ENTRIES = [
   'next.mjs',
   'next.js',
@@ -774,12 +780,15 @@ try {
     throw new Error('Runtime export report does not contain a JSON block')
   }
   let runtimeExports = JSON.parse(runtimeJson)
-  if (
-    runtimeExports['@weaverse/schema'].includes('generateComponentManifest')
-  ) {
-    throw new Error(
-      '@weaverse/schema must not expose the build-only manifest generator'
-    )
+  for (let [specifier, names] of Object.entries(runtimeExports)) {
+    if (
+      !MANIFEST_ENTRIES.has(specifier) &&
+      names.includes('generateComponentManifest')
+    ) {
+      throw new Error(
+        `${specifier} must not expose the build-only manifest generator`
+      )
+    }
   }
   let esmEntrypoints = typeEntrypoints.filter(
     ({ entrypoint }) => entrypoint.import
@@ -870,17 +879,18 @@ function verify(specifier, runtimeModule) {
   run(process.execPath, ['image-focal-point.mjs'], { cwd: consumerDir })
   writeFileSync(
     join(consumerDir, 'manifest-runtime.mjs'),
-    `import { generateComponentManifest } from '@weaverse/schema/manifest'
-
-let artifact = await generateComponentManifest(
-  [{ schema: { type: 'hero', title: 'Hero' } }],
-  { source: { name: 'packed-consumer', revision: 'abc123' } }
-)
-if (
-  artifact.hash !==
-  'sha256:03c8db23865fd426237481016f5f7f24f6b6ead22a4420e8ba374a537400902b'
-) {
-  throw new Error(\`Unexpected component manifest hash: \${artifact.hash}\`)
+    `for (let specifier of ['@weaverse/schema/manifest', '@weaverse/hydrogen/manifest']) {
+  let { generateComponentManifest } = await import(specifier)
+  let artifact = await generateComponentManifest(
+    [{ schema: { type: 'hero', title: 'Hero' } }],
+    { source: { name: 'packed-consumer', revision: 'abc123' } }
+  )
+  if (
+    artifact.hash !==
+    'sha256:03c8db23865fd426237481016f5f7f24f6b6ead22a4420e8ba374a537400902b'
+  ) {
+    throw new Error(\`Unexpected component manifest hash from \${specifier}: \${artifact.hash}\`)
+  }
 }
 `
   )
@@ -893,14 +903,19 @@ let { generateComponentManifest } = require('@weaverse/schema/manifest')
 let schema = createSchema({ type: 'hero', title: 'Hero' })
 
 async function main() {
-  let artifact = await generateComponentManifest([{ schema }], {
-    source: { name: 'packed-consumer', revision: 'abc123' },
-  })
-  if (
-    artifact.hash !==
-    'sha256:03c8db23865fd426237481016f5f7f24f6b6ead22a4420e8ba374a537400902b'
-  ) {
-    throw new Error(\`Unexpected component manifest hash: \${artifact.hash}\`)
+  for (let generate of [
+    generateComponentManifest,
+    require('@weaverse/hydrogen/manifest').generateComponentManifest,
+  ]) {
+    let artifact = await generate([{ schema }], {
+      source: { name: 'packed-consumer', revision: 'abc123' },
+    })
+    if (
+      artifact.hash !==
+      'sha256:03c8db23865fd426237481016f5f7f24f6b6ead22a4420e8ba374a537400902b'
+    ) {
+      throw new Error(\`Unexpected component manifest hash: \${artifact.hash}\`)
+    }
   }
 }
 
