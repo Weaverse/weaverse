@@ -8,4 +8,4 @@
  * @packageDocumentation
  */
 
-export * from '@weaverse/schema/manifest'
+export { generateComponentManifest } from '@weaverse/schema/manifest'
