@@ -57,7 +57,7 @@ export const TEMPLATES = [
     defaultDownloadFolder: 'forward-main',
     description:
       'A Next.js App Router storefront theme for Shopify, built on @weaverse/hydrogen/next.',
-    demoUrl: 'https://forward-sandy.vercel.app',
+    demoUrl: 'https://forward-shopify-hydrogen.vercel.app',
     framework: 'nextjs',
     packageManager: 'bun',
     devPort: 3333,
