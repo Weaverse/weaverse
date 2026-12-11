@@ -2,6 +2,11 @@ const AGENT_FILES = new Set(['agents.md', 'llms.txt', 'llms-full.txt'])
 const UPSTREAM_TIMEOUT_MS = 5000
 const SERVER_ERROR_STATUS = 500
 const TOO_MANY_REQUESTS_STATUS = 429
+const UNAUTHORIZED_STATUS = 401
+const FORBIDDEN_STATUS = 403
+// Workers runtimes (Oxygen, Cloudflare) send no User-Agent by default, and
+// Shopify answers such requests with 403.
+const USER_AGENT = 'Weaverse serveAgentsMd'
 // Marks our own upstream fetch, so a Shopify redirect back to this route
 // (when the storefront is the primary domain) doesn't fetch again. Anyone can
 // send it, so a request that has it gets the short cache only.
@@ -67,7 +72,7 @@ export interface ServeAgentsMdOptions {
 interface ShopifyAgentFile {
   /** Shopify's file with its links rewritten, when Shopify served one. */
   body?: string
-  /** Whether Shopify failed (error, timeout, 429, 5xx) rather than declined. */
+  /** Whether Shopify failed (error, timeout, 401, 403, 429, 5xx) rather than declined. */
   failed: boolean
 }
 
@@ -153,7 +158,11 @@ async function fetchShopifyAgentFile(
 ): Promise<ShopifyAgentFile> {
   try {
     let response = await fetch(new URL(`/${file}`, storeUrl), {
-      headers: { accept: 'text/markdown, text/plain', [LOOP_HEADER]: '1' },
+      headers: {
+        accept: 'text/markdown, text/plain',
+        'user-agent': USER_AGENT,
+        [LOOP_HEADER]: '1',
+      },
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     })
     let type = response.headers.get('content-type') ?? ''
@@ -165,10 +174,20 @@ async function fetchShopifyAgentFile(
     if (!(response.ok && /^text\/(?:markdown|plain)\b/.test(type))) {
       await response.body?.cancel()
       let { status } = response
-      return {
-        failed:
-          status === TOO_MANY_REQUESTS_STATUS || status >= SERVER_ERROR_STATUS,
+      // Blocked (401, 403), throttled (429) or down (5xx): a failure, so the
+      // built file gets the short cache. A password page (200 HTML) declines.
+      let failed =
+        status === UNAUTHORIZED_STATUS ||
+        status === FORBIDDEN_STATUS ||
+        status === TOO_MANY_REQUESTS_STATUS ||
+        status >= SERVER_ERROR_STATUS
+      if (failed) {
+        console.warn('[serveAgentsMd] Shopify agent file unavailable:', {
+          status,
+          url: response.url,
+        })
       }
+      return { failed }
     }
     // The store URL redirects to the primary Online Store domain, which is
     // where Shopify's file points its links.

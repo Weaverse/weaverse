@@ -275,6 +275,28 @@ describe('serveAgentsMd', () => {
     expect(response.headers.has('x-weaverse-agents-md')).toBe(false)
   })
 
+  it('should_cache_briefly_when_Shopify_blocks_the_request', async () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('Access denied', {
+          status: 403,
+          headers: { 'content-type': 'text/html' },
+        })
+      )
+    )
+
+    // Act
+    let response = await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront: createStorefront({ name: 'Demo Store' }),
+    })
+
+    // Assert
+    expect(response.headers.get('cache-control')).toBe('public, max-age=60')
+  })
+
   it('should_cache_briefly_when_Shopify_rate_limits', async () => {
     // Arrange
     vi.stubGlobal(
@@ -295,6 +317,25 @@ describe('serveAgentsMd', () => {
 
     // Assert
     expect(response.headers.get('cache-control')).toBe('public, max-age=60')
+  })
+
+  it('should_send_a_User_Agent_when_fetching_Shopify_file', async () => {
+    // Arrange
+    let fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        upstream('', 'text/markdown', `${STORE_URL}/agents.md`)
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    // Act
+    await serveAgentsMd({
+      request: new Request(`${ORIGIN}/agents.md`),
+      storefront: createStorefront(),
+    })
+
+    // Assert
+    expect(fetchMock.mock.calls[0][1].headers['user-agent']).toBeTruthy()
   })
 
   it('should_cache_briefly_when_the_request_has_the_loop_header', async () => {
