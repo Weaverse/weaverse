@@ -21,6 +21,22 @@ export let getInstallCommand = (template) =>
 export let getDevCommand = (template) => `${template.packageManager} run dev`
 
 /**
+ * Whether a Hydrogen scaffold must be configured before its dev server starts.
+ * @param {Object} template - Template configuration object
+ * @param {{ ready: boolean, invalidKeys: string[] } | undefined} shopifyEnvironment
+ * @returns {boolean}
+ */
+export let requiresShopifyConfiguration = (template, shopifyEnvironment) =>
+  template.framework === 'hydrogen' && shopifyEnvironment?.ready === false
+
+let formatKeyList = (keys) => {
+  if (keys.length < 2) {
+    return keys[0] ?? 'the required Shopify keys'
+  }
+  return `${keys.slice(0, -1).join(', ')} and ${keys.at(-1)}`
+}
+
+/**
  * The next-step lines printed after a project is created.
  * @param {string} projectName - The project folder name
  * @param {Object} template - Template configuration object; a licensed
@@ -32,7 +48,7 @@ export let getDevCommand = (template) => `${template.packageManager} run dev`
 export let getNextSteps = (
   projectName,
   template,
-  { installed = true } = {}
+  { installed = true, shopifyEnvironment } = {}
 ) => {
   let steps = [`cd ${projectName}`]
   if (!installed) {
@@ -75,6 +91,23 @@ export let getNextSteps = (
       'This theme runs against a real Shopify store, so it needs the keys before it starts.',
       'Get them from the Headless sales channel (https://apps.shopify.com/headless).',
       'Guide: https://weaverse.io/docs/nextjs/quickstart',
+    ]
+  }
+
+  if (requiresShopifyConfiguration(template, shopifyEnvironment)) {
+    steps.push(
+      `Configure Shopify in .env: ${formatKeyList(shopifyEnvironment.invalidKeys)}`,
+      getDevCommand(template),
+      `Open http://localhost:${template.devPort} in your browser`
+    )
+    return [
+      ...steps.map((step, index) => `${index + 1}. ${step}`),
+      '',
+      'This theme requires a real Shopify store before it starts.',
+      '- Store on a Shopify plan: install the Hydrogen sales channel (https://apps.shopify.com/hydrogen),',
+      '  create a Hydrogen storefront, then run: npx shopify hydrogen env pull',
+      '- Development store: install the Headless sales channel (https://apps.shopify.com/headless)',
+      '  and copy the Storefront API values into .env',
     ]
   }
 
@@ -121,7 +154,8 @@ export let printNextSteps = (projectName, template, options) => {
 export let installDependenciesAndRun = async (
   outputPath,
   projectName,
-  template
+  template,
+  options
 ) => {
   let spinner = ora('Installing dependencies...').start()
   let { command, args } = getInstallCommand(template)
@@ -156,7 +190,7 @@ export let installDependenciesAndRun = async (
     await installPromise
     spinner.succeed('Dependencies installed successfully')
 
-    printNextSteps(projectName, template)
+    printNextSteps(projectName, template, options)
 
     return true
   } catch (error) {
@@ -200,6 +234,6 @@ export let runDevServer = (outputPath, template) => {
  * @param {Object} template - Template configuration object
  * @returns {void} Prints setup instructions to console
  */
-export let showManualInstructions = (projectName, template) => {
-  printNextSteps(projectName, template, { installed: false })
+export let showManualInstructions = (projectName, template, options) => {
+  printNextSteps(projectName, template, { ...options, installed: false })
 }
