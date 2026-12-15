@@ -160,6 +160,7 @@ export declare const ElementSchema: z.ZodObject<{
     }, z.core.$strip>>;
     enabled: z.ZodOptional<z.ZodCustom<Resolvable<boolean, ComponentAvailabilityContext>, Resolvable<boolean, ComponentAvailabilityContext>>>;
     label: z.ZodOptional<z.ZodCustom<((data: Record<string, any>) => string | null | undefined) | undefined, ((data: Record<string, any>) => string | null | undefined) | undefined>>;
+    previewImage: z.ZodOptional<z.ZodString>;
     presets: z.ZodOptional<z.ZodObject<{
         children: z.ZodOptional<z.ZodArray<z.ZodObject<{
             type: z.ZodString;
@@ -412,6 +413,7 @@ export declare const SchemaList: z.ZodRecord<z.ZodString, z.ZodObject<{
     }, z.core.$strip>>;
     enabled: z.ZodOptional<z.ZodCustom<Resolvable<boolean, ComponentAvailabilityContext>, Resolvable<boolean, ComponentAvailabilityContext>>>;
     label: z.ZodOptional<z.ZodCustom<((data: Record<string, any>) => string | null | undefined) | undefined, ((data: Record<string, any>) => string | null | undefined) | undefined>>;
+    previewImage: z.ZodOptional<z.ZodString>;
     presets: z.ZodOptional<z.ZodObject<{
         children: z.ZodOptional<z.ZodArray<z.ZodObject<{
             type: z.ZodString;
@@ -452,6 +454,7 @@ export interface SchemaType {
     inspector?: InspectorGroup[];
     label?(data: Record<string, any>): string | null | undefined;
     limit?: number;
+    previewImage?: string;
     presets?: {
         children?: ComponentPresets[];
         [key: string]: any;

@@ -114,6 +114,7 @@ let inspectorGroup: InspectorGroup = {
 let schema: SchemaType = {
   title: 'Type alignment',
   type: 'type-alignment',
+  previewImage: 'https://cdn.example.com/type-alignment.webp',
   settings: [inspectorGroup],
   presets: { children: [legacyPreset] },
   enabled: ({ page }) => page.type === 'PRODUCT',

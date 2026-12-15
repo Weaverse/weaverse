@@ -218,6 +218,22 @@ describe('Zod v4 Upgrade Tests', () => {
   })
 
   describe('Element Schema Validation', () => {
+    it('should_preserve_preview_image_when_parsing_component_schema', () => {
+      // Arrange
+      let previewImage = 'https://cdn.example.com/hero-preview.webp'
+      let schema = {
+        title: 'Hero',
+        type: 'hero',
+        previewImage,
+      }
+
+      // Act
+      let result = ElementSchema.parse(schema)
+
+      // Assert
+      expect(result.previewImage).toBe(previewImage)
+    })
+
     it('should validate complete element schemas', () => {
       const elementSchema = {
         title: 'Complete Element',

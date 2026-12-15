@@ -150,6 +150,8 @@ export interface ComponentManifestEntry {
   hasLoader: boolean
   /** Maximum number of instances allowed under the same parent. */
   limit?: number
+  /** Static component preview image displayed in Studio. */
+  previewImage?: string
   /** Canonical initial component data and child presets. */
   presets?: ComponentManifestJsonObject
   /** Component settings in author-defined display order. */
@@ -235,6 +237,7 @@ let componentManifestEntrySchema = z.strictObject({
   hasLoader: z.boolean(),
   childTypes: z.array(z.string()).optional(),
   limit: z.number().optional(),
+  previewImage: z.string().optional(),
   availability: componentManifestAvailabilitySchema.optional(),
   settings: z.array(componentManifestSettingGroupSchema).optional(),
   presets: z.record(z.string(), componentManifestJsonValueSchema).optional(),
@@ -577,6 +580,7 @@ export async function generateComponentManifest(
             schema.childTypes && [...schema.childTypes]
           ),
           ...optional('limit', schema.limit),
+          ...optional('previewImage', schema.previewImage),
           ...optional(
             'availability',
             schema.enabled !== undefined || schema.enabledOn
