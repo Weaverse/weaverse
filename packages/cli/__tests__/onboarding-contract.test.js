@@ -3,7 +3,10 @@ import path from 'node:path'
 import fs from 'fs-extra'
 import { describe, expect, it } from 'vitest'
 import { TEMPLATES } from '../src/constants/templates.js'
-import { createEnvFile } from '../src/utils/environment.js'
+import {
+  createEnvFile,
+  inspectShopifyEnvironment,
+} from '../src/utils/environment.js'
 import { getNextSteps } from '../src/utils/install.js'
 
 const REQUIRED_SHOPIFY_KEYS = [
@@ -14,6 +17,24 @@ const REQUIRED_CONFIGURATION_STEP =
   '2. Configure Shopify in .env: PUBLIC_STORE_DOMAIN and PUBLIC_STOREFRONT_API_TOKEN'
 
 describe('Hydrogen template onboarding contract', () => {
+  it('should_report_empty_token_when_followed_by_another_environment_key', () => {
+    // Arrange
+    let envContent = [
+      'PUBLIC_STORE_DOMAIN=shop.myshopify.com',
+      'PUBLIC_STOREFRONT_API_TOKEN=',
+      'WEAVERSE_PROJECT_ID=demo-project',
+    ].join('\n')
+
+    // Act
+    let result = inspectShopifyEnvironment(envContent)
+
+    // Assert
+    expect(result).toEqual({
+      ready: false,
+      invalidKeys: ['PUBLIC_STOREFRONT_API_TOKEN'],
+    })
+  })
+
   it.each(['maison', 'naturelle', 'aspen'])(
     'should_require_shopify_configuration_when_%s_generates_placeholder_environment',
     async (templateName) => {

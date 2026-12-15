@@ -12,7 +12,7 @@ export let generateSessionSecret = () =>
   randomBytes(SESSION_SECRET_BYTES).toString('hex')
 
 let readEnvironmentValue = (envContent, key) => {
-  let match = envContent.match(new RegExp(`^${key}\\s*=\\s*(.*)$`, 'm'))
+  let match = envContent.match(new RegExp(`^${key}[ \\t]*=[ \\t]*(.*)$`, 'm'))
   let value = match?.[1]?.trim() ?? ''
   let [quote] = value
   if ((quote === '"' || quote === "'") && value.at(-1) === quote) {
