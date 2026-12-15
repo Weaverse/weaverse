@@ -4,6 +4,7 @@ import { ensureBun } from './bun.js'
 import {
   getDevCommand,
   installDependenciesAndRun,
+  requiresShopifyConfiguration,
   runDevServer,
   showManualInstructions,
 } from './install.js'
@@ -96,6 +97,7 @@ export let ensurePackageManager = async (
  * @param {boolean} options.skipInstall - `--no-install`
  * @param {boolean} options.nonInteractive - No one to ask
  * @param {boolean} [options.dev] - `--dev` / `--no-dev`
+ * @param {{ ready: boolean, invalidKeys: string[] }} [options.shopifyEnvironment]
  * @returns {Promise<void>}
  */
 export let finishProject = async ({
@@ -105,13 +107,29 @@ export let finishProject = async ({
   skipInstall,
   nonInteractive,
   dev,
+  shopifyEnvironment,
 }) => {
   if (skipInstall) {
-    showManualInstructions(projectName, template)
+    showManualInstructions(projectName, template, { shopifyEnvironment })
     return
   }
 
-  await installDependenciesAndRun(outputPath, projectName, template)
+  await installDependenciesAndRun(outputPath, projectName, template, {
+    shopifyEnvironment,
+  })
+
+  if (requiresShopifyConfiguration(template, shopifyEnvironment)) {
+    if (dev === true) {
+      console.log(
+        chalk.yellow(
+          '\nDevelopment server was not started because Shopify is not configured.'
+        )
+      )
+    }
+    console.log(chalk.blue('\nAfter configuring Shopify, run:'))
+    console.log(chalk.gray(`cd ${projectName} && ${getDevCommand(template)}\n`))
+    return
+  }
 
   // Decide whether to start the (long-running, blocking) dev server.
   // Non-interactive only starts it with an explicit --dev, so an agent's

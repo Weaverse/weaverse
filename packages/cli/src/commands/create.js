@@ -135,9 +135,13 @@ export let createProject = async (argv) => {
       apiBase: resolveApiBase(argv),
       emptyFirst,
     })
-    await createEnvFile(outputPath, options['project-id'], {
-      sessionSecret: template.framework === 'hydrogen',
-    })
+    let shopifyEnvironment = await createEnvFile(
+      outputPath,
+      options['project-id'],
+      {
+        sessionSecret: template.framework === 'hydrogen',
+      }
+    )
 
     await finishProject({
       outputPath,
@@ -146,6 +150,7 @@ export let createProject = async (argv) => {
       skipInstall,
       nonInteractive,
       dev: argv.dev,
+      shopifyEnvironment,
     })
 
     return true

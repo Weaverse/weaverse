@@ -2,7 +2,66 @@ import { randomBytes } from 'node:crypto'
 import fs from 'fs-extra'
 import ora from 'ora'
 
-export let generateSessionSecret = () => randomBytes(32).toString('hex')
+const REQUIRED_SHOPIFY_KEYS = [
+  'PUBLIC_STORE_DOMAIN',
+  'PUBLIC_STOREFRONT_API_TOKEN',
+]
+const SESSION_SECRET_BYTES = 32
+
+export let generateSessionSecret = () =>
+  randomBytes(SESSION_SECRET_BYTES).toString('hex')
+
+let readEnvironmentValue = (envContent, key) => {
+  let match = envContent.match(new RegExp(`^${key}[ \\t]*=[ \\t]*(.*)$`, 'm'))
+  let value = match?.[1]?.trim() ?? ''
+  let [quote] = value
+  if ((quote === '"' || quote === "'") && value.at(-1) === quote) {
+    return value.slice(1, -1).trim()
+  }
+  return value
+}
+
+let isPlaceholder = (value) =>
+  !value || /<[^>]+>/.test(value) || /^(?:your|replace|change)[-_]/i.test(value)
+
+let isValidShopifyDomain = (value) => {
+  if (isPlaceholder(value)) {
+    return false
+  }
+  try {
+    let url = new URL(`https://${value}`)
+    return (
+      url.hostname === value &&
+      url.pathname === '/' &&
+      value.endsWith('.myshopify.com')
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Checks only the public Shopify values required to render a generated theme.
+ * Values are never returned, so callers can report invalid key names without
+ * leaking tokens.
+ * @param {string} envContent - Generated environment file contents
+ * @returns {{ ready: boolean, invalidKeys: string[] }} Shopify readiness
+ */
+export let inspectShopifyEnvironment = (envContent) => {
+  let values = Object.fromEntries(
+    REQUIRED_SHOPIFY_KEYS.map((key) => [
+      key,
+      readEnvironmentValue(envContent, key),
+    ])
+  )
+  let invalidKeys = REQUIRED_SHOPIFY_KEYS.filter((key) => {
+    let value = values[key]
+    return key === 'PUBLIC_STORE_DOMAIN'
+      ? !isValidShopifyDomain(value)
+      : isPlaceholder(value)
+  })
+  return { ready: invalidKeys.length === 0, invalidKeys }
+}
 
 /**
  * Creates .env file from .env.example template with project-specific values
@@ -12,7 +71,8 @@ export let generateSessionSecret = () => randomBytes(32).toString('hex')
  * @param {Object} [options]
  * @param {boolean} [options.sessionSecret=true] - Generate `SESSION_SECRET`
  *   (Hydrogen templates need it; Forward has no such key)
- * @returns {Promise<void>} Promise that resolves when .env file is created
+ * @returns {Promise<{ ready: boolean, invalidKeys: string[] }>} Shopify
+ *   readiness after the .env file is created
  * @throws {Error} If file operations fail
  */
 export let createEnvFile = async (
@@ -52,9 +112,10 @@ export let createEnvFile = async (
       }
     }
 
+    let shopifyEnvironment = inspectShopifyEnvironment(envContent)
     await fs.writeFile(`${path}/.env`, envContent)
     spinner.succeed('Environment variables configured')
-    return true
+    return shopifyEnvironment
   } catch (error) {
     spinner.fail('Failed to set up environment variables')
     throw error
