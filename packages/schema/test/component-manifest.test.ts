@@ -6,6 +6,28 @@ import {
 } from '../src/manifest'
 
 describe('component manifest', () => {
+  it('should_preserve_preview_image_when_generating_manifest', async () => {
+    // Arrange
+    let previewImage = 'https://cdn.example.com/hero-preview.webp'
+    let components = [
+      {
+        schema: {
+          type: 'hero',
+          title: 'Hero',
+          previewImage,
+        },
+      },
+    ]
+
+    // Act
+    let { manifest } = await generateComponentManifest(components, {
+      source: { name: 'pilot', revision: 'abc123' },
+    })
+
+    // Assert
+    expect(manifest.components[0]?.previewImage).toBe(previewImage)
+  })
+
   it('should_generate_canonical_artifact_when_components_are_unsorted', async () => {
     // Arrange
     let components = [

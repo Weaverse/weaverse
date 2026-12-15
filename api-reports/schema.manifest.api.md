@@ -54,6 +54,7 @@ export interface ComponentManifestEntry {
     examples?: ComponentManifestJsonValue[];
     hasLoader: boolean;
     limit?: number;
+    previewImage?: string;
     presets?: ComponentManifestJsonObject;
     settings?: ComponentManifestSettingGroup[];
     title: string;
@@ -99,6 +100,7 @@ export declare const ComponentManifestSchema: z.ZodObject<{
         hasLoader: z.ZodBoolean;
         childTypes: z.ZodOptional<z.ZodArray<z.ZodString>>;
         limit: z.ZodOptional<z.ZodNumber>;
+        previewImage: z.ZodOptional<z.ZodString>;
         availability: z.ZodOptional<z.ZodObject<{
             enabled: z.ZodOptional<z.ZodUnion<readonly [z.ZodBoolean, z.ZodObject<{
                 dynamic: z.ZodLiteral<true>;

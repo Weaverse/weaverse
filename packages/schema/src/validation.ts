@@ -399,6 +399,10 @@ export const ElementSchema = z
       )
       .optional()
       .describe('Per-instance label callback, evaluated by the Studio bridge'),
+    previewImage: z
+      .string()
+      .optional()
+      .describe('Static component preview image displayed in Studio'),
     presets: z
       .object({
         children: z
@@ -694,6 +698,8 @@ export interface SchemaType {
   label?(data: Record<string, any>): string | null | undefined
   /** Maximum number of instances allowed under the same parent. */
   limit?: number
+  /** Static component preview image displayed in Studio. */
+  previewImage?: string
   /** Initial component data and optional child presets. */
   presets?: {
     /** Child components created with the parent. */
