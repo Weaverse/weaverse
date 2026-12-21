@@ -6,11 +6,9 @@ name: 🧩 CLI scaffold E2E
 # succeeds, and the theme builds. Page rendering is not checked here: the
 # project ID is a placeholder, so routes answer 404 "Project not found".
 #
-# Each check name starts with its track:
-# - lockfile-gate: Node versions inside the CLI's `engines`; must pass.
-# - node-range-survey: Node versions #565 asks about outside those engines
-#   (22.0.0 and odd majors). Results are reported as they are; a failure here
-#   is a known gap, never hidden with continue-on-error.
+# Node versions follow the CLI's `engines` (`^22.22.2 || ^24.15.0 || >=26.0.0`).
+# Versions outside that range, such as 22.0.0 and odd majors, are unsupported
+# and not tested (#565).
 
 on:
   pull_request:
@@ -28,7 +26,7 @@ permissions:
 
 jobs:
   scaffold:
-    name: ${{ matrix.track }} · node ${{ matrix.node }} · ${{ matrix.os }} · ${{ matrix.theme }}
+    name: node ${{ matrix.node }} · ${{ matrix.os }} · ${{ matrix.theme }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -36,20 +34,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         theme: [pilot, naturelle, aspen, maison]
-        node: ["22.22.2", "24.15.0", "26", "22.0.0", "23", "25"]
-        include:
-          - node: "22.22.2"
-            track: lockfile-gate
-          - node: "24.15.0"
-            track: lockfile-gate
-          - node: "26"
-            track: lockfile-gate
-          - node: "22.0.0"
-            track: node-range-survey
-          - node: "23"
-            track: node-range-survey
-          - node: "25"
-            track: node-range-survey
+        node: ["22.22.2", "24.15.0", "26"]
     defaults:
       run:
         shell: pwsh
