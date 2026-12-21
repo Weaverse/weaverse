@@ -1,17 +1,29 @@
+import path from 'node:path'
 import chalk from 'chalk'
 import spawn from 'cross-spawn'
 import fs from 'fs-extra'
 import ora from 'ora'
 
 /**
- * The dependency install command for a template's package manager.
+ * The dependency install command for a template's package manager. An npm
+ * project with a committed `package-lock.json` installs exactly that graph
+ * with `npm ci`, which fails instead of re-resolving when the lockfile and
+ * `package.json` disagree. Without a lockfile npm resolves the newest
+ * matching versions.
  * @param {Object} template - Template configuration object
+ * @param {Object} [options]
+ * @param {boolean} [options.hasLockfile=false] - The project ships `package-lock.json`
  * @returns {{ command: string, args: string[] }}
  */
-export let getInstallCommand = (template) =>
-  template.packageManager === 'bun'
-    ? { command: 'bun', args: ['install'] }
-    : { command: 'npm', args: ['install', '--legacy-peer-deps'] }
+export let getInstallCommand = (template, { hasLockfile = false } = {}) => {
+  if (template.packageManager === 'bun') {
+    return { command: 'bun', args: ['install'] }
+  }
+  return {
+    command: 'npm',
+    args: [hasLockfile ? 'ci' : 'install', '--legacy-peer-deps'],
+  }
+}
 
 /**
  * The command that starts a template's dev server, e.g. `bun run dev`.
@@ -144,7 +156,9 @@ export let printNextSteps = (projectName, template, options) => {
 }
 
 /**
- * Installs dependencies for a newly created project and displays next steps
+ * Installs dependencies for a newly created project and displays next steps.
+ * The project's lockfile is kept, so npm installs the versions it locks; a
+ * failed install stops with npm's own output and never retries another way.
  * @param {string} outputPath - The project directory path
  * @param {string} projectName - The project name for display purposes
  * @param {Object} template - Template configuration object
@@ -157,28 +171,38 @@ export let installDependenciesAndRun = async (
   template,
   options
 ) => {
-  let spinner = ora('Installing dependencies...').start()
-  let { command, args } = getInstallCommand(template)
+  let hasLockfile = await fs.pathExists(
+    path.join(outputPath, 'package-lock.json')
+  )
+  let { command, args } = getInstallCommand(template, { hasLockfile })
+  let commandLine = [command, ...args].join(' ')
+
+  if (command === 'npm' && !hasLockfile) {
+    console.log(
+      chalk.yellow(
+        'This theme ships no package-lock.json, so npm resolves the newest matching versions. They may not have been tested together.'
+      )
+    )
+  }
+
+  let spinner = ora(`Installing dependencies (${commandLine})...`).start()
+  // Kept only to show the user why an install failed.
+  let output = []
 
   try {
-    if (command === 'npm') {
-      // remove the package-lock.json, it not necessary
-      await fs.remove(`${outputPath}/package-lock.json`).catch(console.error)
-    }
-
-    let installPromise = new Promise((resolve, reject) => {
+    await new Promise((resolve, reject) => {
       let install = spawn(command, args, {
         cwd: outputPath,
-        stdio: 'pipe', // Change to 'pipe' to capture output
+        stdio: 'pipe',
       })
+      install.stdout?.on('data', (chunk) => output.push(chunk))
+      install.stderr?.on('data', (chunk) => output.push(chunk))
 
       install.on('close', (installCode) => {
         if (installCode === 0) {
           resolve()
         } else {
-          reject(
-            new Error(`${command} ${args[0]} exited with code ${installCode}`)
-          )
+          reject(new Error(`${commandLine} exited with code ${installCode}`))
         }
       })
 
@@ -186,8 +210,6 @@ export let installDependenciesAndRun = async (
         reject(error)
       })
     })
-
-    await installPromise
     spinner.succeed('Dependencies installed successfully')
 
     printNextSteps(projectName, template, options)
@@ -195,6 +217,10 @@ export let installDependenciesAndRun = async (
     return true
   } catch (error) {
     spinner.fail('Failed to install dependencies')
+    let log = Buffer.concat(output).toString().trim()
+    if (log) {
+      console.error(log)
+    }
     throw error
   }
 }
