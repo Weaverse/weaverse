@@ -1,0 +1,140 @@
+name: 🧩 CLI scaffold E2E
+
+# Scaffolds each npm Weaverse template with the packed CLI from this commit,
+# then proves the installed graph works: the lockfile is kept, `framer-motion`
+# imports (the #565 failure), the dev server's Vite dependency optimization
+# succeeds, and the theme builds. Page rendering is not checked here: the
+# project ID is a placeholder, so routes answer 404 "Project not found".
+#
+# Each check name starts with its track:
+# - lockfile-gate: Node versions inside the CLI's `engines`; must pass.
+# - node-range-survey: Node versions #565 asks about outside those engines
+#   (22.0.0 and odd majors). Results are reported as they are; a failure here
+#   is a known gap, never hidden with continue-on-error.
+
+on:
+  pull_request:
+    paths:
+      - "packages/cli/**"
+      - ".github/workflows/cli-e2e.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold:
+    name: ${{ matrix.track }} · node ${{ matrix.node }} · ${{ matrix.os }} · ${{ matrix.theme }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        theme: [pilot, naturelle, aspen, maison]
+        node: ["22.22.2", "24.15.0", "26", "22.0.0", "23", "25"]
+        include:
+          - node: "22.22.2"
+            track: lockfile-gate
+          - node: "24.15.0"
+            track: lockfile-gate
+          - node: "26"
+            track: lockfile-gate
+          - node: "22.0.0"
+            track: node-range-survey
+          - node: "23"
+            track: node-range-survey
+          - node: "25"
+            track: node-range-survey
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      THEME: ${{ matrix.theme }}
+    steps:
+      - name: ⬇️ Checkout repo
+        uses: actions/checkout@v7
+
+      - name: ⎔ Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: 📦 Pack the CLI
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node --version
+          npm --version
+          $tarball = npm pack ./packages/cli --pack-destination $env:RUNNER_TEMP | Select-Object -Last 1
+          "CLI_TARBALL=$(Join-Path $env:RUNNER_TEMP $tarball)" >> $env:GITHUB_ENV
+
+      - name: 🏗️ Scaffold with the packed CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npx --yes --package=$env:CLI_TARBALL weaverse create --template=$env:THEME --project-id=cli-e2e --project-name="e2e-$env:THEME" --yes --no-dev
+
+      - name: 🔒 Lockfile kept
+        working-directory: ${{ runner.temp }}/e2e-${{ matrix.theme }}
+        run: |
+          if (-not (Test-Path package-lock.json)) { throw 'package-lock.json was removed' }
+
+      - name: 🎞️ Import framer-motion
+        working-directory: ${{ runner.temp }}/e2e-${{ matrix.theme }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          if (-not $pkg.dependencies.'framer-motion') {
+            "$env:THEME does not depend on framer-motion; skipped"
+            exit 0
+          }
+          # Informational: npm ls passes on the broken #565 graph too (12.43.0
+          # satisfies ^12.23.6), so only the import below decides.
+          & { $PSNativeCommandUseErrorActionPreference = $false; npm ls framer-motion motion-dom motion-utils }
+          node --input-type=module -e "await import('framer-motion'); console.log('framer-motion import OK')"
+
+      - name: 🧪 Vite dependency optimization (dev server)
+        working-directory: ${{ runner.temp }}/e2e-${{ matrix.theme }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'dev.log'
+          # Every template's dev script listens on 3456.
+          $url = 'http://localhost:3456/'
+          # Vite writes this only after it optimized the client dependencies;
+          # on the #565 graph it fails with "No matching export ... activeAnimations".
+          $metadata = 'node_modules/.vite/deps/_metadata.json'
+          $failure = 'error while updating dependencies|Error during dependency optimization|No matching export|MISSING_EXPORT'
+          $dev = Start-Job -ScriptBlock { Set-Location $using:PWD; npm run dev *> $using:log }
+          $deadline = (Get-Date).AddMinutes(5)
+          try {
+            # The first request makes Vite optimize the client dependencies.
+            while ((Get-Date) -lt $deadline) {
+              try { Invoke-WebRequest $url -TimeoutSec 120 -SkipHttpErrorCheck | Out-Null; break } catch { Start-Sleep -Seconds 2 }
+            }
+            while (-not (Test-Path $metadata) -and -not (Select-String -Path $log -Pattern $failure -Quiet) -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2
+            }
+          } finally {
+            Stop-Job $dev
+            Get-Content $log
+          }
+          if (Select-String -Path $log -Pattern $failure -Quiet) { throw 'Vite dependency optimization failed (see the dev log above)' }
+          if (-not (Test-Path $metadata)) { throw "Vite did not optimize client dependencies within 5 minutes" }
+          $optimized = (Get-Content $metadata -Raw | ConvertFrom-Json).optimized.PSObject.Properties.Name
+          "Vite optimized $($optimized.Count) client dependencies"
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($pkg.dependencies.'framer-motion' -and $optimized -notcontains 'framer-motion') { throw 'framer-motion was not optimized' }
+
+      - name: ⚡ Build with Vite
+        working-directory: ${{ runner.temp }}/e2e-${{ matrix.theme }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm run build

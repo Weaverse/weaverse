@@ -1,6 +1,6 @@
 # Forward in `@weaverse/cli create`
 
-Issue: [#541](https://github.com/Weaverse/weaverse/issues/541)
+Issue: [#541](https://github.com/Weaverse/weaverse/issues/541); npm lockfile install: [#565](https://github.com/Weaverse/weaverse/issues/565)
 
 ## Outcome
 
@@ -13,7 +13,10 @@ Issue: [#541](https://github.com/Weaverse/weaverse/issues/541)
   - `packageManager` (`npm` | `bun`)
   - `devPort`
   Existing templates are `hydrogen` / `npm` / `3456`, so their behavior is unchanged.
-- **Package manager:** Forward installs with Bun only (`bun install`, keeping `bun.lock`), and every printed command uses `bun run`. Hydrogen templates keep `npm install --legacy-peer-deps` and still drop `package-lock.json`.
+- **Package manager:** Forward installs with Bun only (`bun install`, keeping `bun.lock`), and every printed command uses `bun run`. npm projects keep the `package-lock.json` they ship (#565):
+  - with a lockfile: `npm ci --legacy-peer-deps` installs exactly the locked graph. When the lockfile and `package.json` disagree, npm fails, the CLI prints npm's output and stops; it never falls back to `npm install`.
+  - without a lockfile (some partner themes): `npm install --legacy-peer-deps` with a warning that the newest matching versions are resolved. Known limit: the CLI cannot prove such a graph imports; that path stays open in #565.
+  - `--legacy-peer-deps` is kept on purpose: the four npm templates ship `.npmrc` with `legacy-peer-deps=true` and lockfiles generated with it, so their lockfiles do not install without it. Peer-conflict cleanup belongs to each theme.
 - **Bun check:** for a Bun template, the CLI checks `bun --version` before downloading, unless `--no-install` is passed.
   - Interactive: it offers to install Bun with `npm install -g bun`, then checks again.
   - Declined, or the install fails: it stops with install instructions.
@@ -41,7 +44,8 @@ Issue: [#541](https://github.com/Weaverse/weaverse/issues/541)
   - interactive offers the install;
   - non-interactive fails before downloading, with instructions;
   - `--no-install` skips the check.
-- Pilot, Naturelle, Aspen and Maison behave exactly as before (same install command, env, next steps).
+- Pilot, Naturelle, Aspen and Maison keep their env and next steps. Since #565 they keep their `package-lock.json` and install with `npm ci --legacy-peer-deps`, so a fresh scaffold has the locked versions (e.g. the `framer-motion`/`motion-dom` pair) and `framer-motion` imports.
+- An npm install failure stops the CLI with npm's output; nothing retries with `npm install`.
 - Unit tests cover:
   - template metadata
   - the env behavior per framework
@@ -55,7 +59,7 @@ Issue: [#541](https://github.com/Weaverse/weaverse/issues/541)
 - New `src/utils/bun.js`: `hasBun()` (`bun --version` via `cross-spawn` sync), `installBun()` (`npm install -g bun`), `ensureBun({ nonInteractive, confirm })` returning or throwing an actionable error.
 - `create.js`: resolve the template, then call `ensureBun` before downloading when the template uses Bun and install is not skipped; pass the template to env, install, dev and next-step helpers.
 - `environment.js`: `createEnvFile(path, projectId, { sessionSecret })`, defaulting to `true` for existing callers.
-- `install.js`: install and dev commands come from `template.packageManager`; next steps come from one `printNextSteps(projectName, template, { installed })` with a Hydrogen and a Next.js variant.
+- `install.js`: install and dev commands come from `template.packageManager`; npm runs `ci` when the project has `package-lock.json`, `install` otherwise. Next steps come from one `printNextSteps(projectName, template, { installed })` with a Hydrogen and a Next.js variant.
 
 ## Verification
 
