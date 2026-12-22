@@ -5,6 +5,7 @@ import { WeaverseContextProvider, WeaverseItemContext } from './context'
 import { useItemInstance, useWeaverse } from './hooks'
 import type { ItemComponentProps, WeaverseRootPropsType } from './types'
 import { replaceContentDataConnectorsDeep } from './utils/data-connector'
+import { getRootId } from './utils/item-tree'
 
 const REACT_VERSION_THRESHOLD = 18
 const reactVersion = Number(React.version?.split('.')[0]) || 0
@@ -38,28 +39,6 @@ export const useSafeExternalStore = (
   return getSnapshot()
 }
 
-/**
- * Determines the root element ID for the Weaverse component tree.
- * Falls back through multiple strategies to ensure a valid root is always found:
- * 1. Use explicit rootId from context.data if available
- * 2. Find the first element with type 'main' in items array
- * 3. Use projectId as final fallback
- */
-const getRootId = (context: Weaverse): string => {
-  // Strategy 1: Explicit rootId
-  if (context.data.rootId) {
-    return context.data.rootId
-  }
-
-  // Strategy 2: Find main element
-  let mainItem = context.data?.items?.find((item) => item.type === 'main')
-  if (mainItem?.id) {
-    return mainItem.id
-  }
-
-  // Strategy 3: Fallback to projectId
-  return context.projectId
-}
 /**
  * Renders a Weaverse content tree and provides its runtime to descendant
  * components.

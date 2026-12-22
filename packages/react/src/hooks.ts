@@ -1,6 +1,7 @@
 import { Weaverse, type WeaverseItemStore } from '@weaverse/core'
 import { useContext } from 'react'
 import { WeaverseContext, WeaverseItemContext } from './context'
+import { findItemByType } from './utils/item-tree'
 
 export type { DataContext } from './utils/data-connector'
 // Re-export the data connector utilities
@@ -72,7 +73,7 @@ export function useWeaverse<T = Weaverse>() {
  * mounted).
  *
  * A type is looked up on the current page only. When several items have it, the
- * first one in the page data is returned.
+ * first one in display order is returned. Items hidden in Studio count too.
  *
  * The hook doesn't subscribe to the item: the calling component doesn't
  * re-render when the item's data changes.
@@ -165,17 +166,15 @@ export let useItemInstance = (
       }
 ) => {
   let { id: currentId } = useContext(WeaverseItemContext)
-  let { data } = useContext(WeaverseContext)
+  let context = useContext(WeaverseContext)
+  let query = typeof lookup === 'string' ? { id: lookup } : lookup
 
-  if (typeof lookup === 'object' && lookup.type) {
-    // `itemInstances` holds the items of every page, so take the ID from the
-    // current page's data. A page without this type is normal: don't log.
-    let item = data?.items?.find(({ type }) => type === lookup.type)
-    return ((item && Weaverse.itemInstances.get(item.id)) ||
-      null) as WeaverseItemStore | null
+  if (query?.type !== undefined) {
+    // A page without this type is normal: don't log.
+    return findItemByType(context, query.type)
   }
 
-  let id = typeof lookup === 'object' ? lookup.id : lookup
+  let id = query?.id
   let instance = Weaverse.itemInstances.get(id || currentId)
   if (!instance) {
     console.log(`Item instance ${id} not found`)
