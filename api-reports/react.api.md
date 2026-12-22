@@ -60,7 +60,13 @@ export declare function replaceContentDataConnectorsDeep<T>(data: T, dataContext
 
 export declare let useChildInstances: (id?: string) => WeaverseItemStore[];
 
-export declare let useItemInstance: (id?: string) => WeaverseItemStore | null;
+export declare let useItemInstance: (lookup?: string | {
+    id: string;
+    type?: never;
+} | {
+    type: string;
+    id?: never;
+}) => WeaverseItemStore | null;
 
 export declare let useParentInstance: () => WeaverseItemStore | null;
 
