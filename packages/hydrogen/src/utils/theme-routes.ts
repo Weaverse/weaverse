@@ -38,7 +38,7 @@ export function toThemeRoutes(
     let path = templates[name]
       ?.replace(`:${name}Handle`, ':handle')
       .replace(':blogHandle', ':blog')
-    if (path && !/:(?!(handle|blog)(\/|$))/.test(path)) {
+    if (path && !/:(?!(?:handle|blog)(?:\/|$))/.test(path)) {
       routes[pageType] = path
     }
   }
