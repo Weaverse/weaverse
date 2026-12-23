@@ -79,7 +79,7 @@ describe('useItemInstance', () => {
       { id: 'current', type: 'toolbar' },
       { id: 'deleted-filters', type: 'filters' },
     ])
-    let root = Weaverse.itemInstances.get('page')
+    let root = page.itemInstances.get('page')
     // Studio registers a new item and edits its parent's children only.
     page.createItemInstance({ id: 'new-filters', type: 'filters' })
     root.setData({ children: [{ id: 'current' }, { id: 'new-filters' }] })

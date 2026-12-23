@@ -312,6 +312,7 @@ export type ToolbarAction = 'general-settings' | 'settings-level-2' | 'duplicate
 export declare class Weaverse extends EventEmitter {
     contentRootElement: HTMLElement | null;
     static itemInstances: Map<any, any>;
+    readonly itemInstances: Map<any, any>;
     weaverseHost: string;
     weaverseVersion: string;
     sdkVersion: string;
@@ -327,7 +328,6 @@ export declare class Weaverse extends EventEmitter {
     constructor(params: WeaverseCoreParams);
     getSnapShot: () => WeaverseProjectDataType;
     initProject: () => void;
-    get itemInstances(): Map<any, any>;
     createItemInstance: (data: ElementData) => WeaverseItemStore;
     static registerElement: typeof registerElement;
     get elementRegistry(): Map<any, any>;

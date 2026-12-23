@@ -175,7 +175,9 @@ export let useItemInstance = (
   }
 
   let id = query?.id
-  let instance = Weaverse.itemInstances.get(id || currentId)
+  // Outside a Weaverse root the context is empty.
+  let itemInstances = context.itemInstances ?? Weaverse.itemInstances
+  let instance = itemInstances.get(id || currentId)
   if (!instance) {
     console.log(`Item instance ${id} not found`)
     return null
@@ -266,7 +268,7 @@ export let useChildInstances = (id?: string) => {
   if (!currentInstance) {
     return []
   }
-  let { itemInstances } = Weaverse
+  let { itemInstances } = currentInstance.weaverse
 
   let {
     data: { children },

@@ -53,6 +53,7 @@ import {
   pickWeaverseData,
   type WeaverseDataValue,
 } from './utils/pick-weaverse-data'
+import { rebindPageItems } from './utils/rebind-page-items'
 import { normalizeRequestInfo } from './utils/studio-request-info'
 import { syncReusedInstance } from './utils/sync-reused-instance'
 import { TranslationStore } from './utils/translation-store'
@@ -302,6 +303,7 @@ export class WeaverseHydrogen extends Weaverse {
     this.translationMap = translationMap
     this.translationLocale = locale
     this.translationLanguageId = languageId
+    rebindPageItems(this)
     // Invalidate all item snapshot caches and trigger re-render
     this.refreshAllItems()
   }
@@ -327,6 +329,8 @@ export class WeaverseHydrogen extends Weaverse {
     // Trigger re-render for this specific item
     const instance = this.itemInstances.get(itemId)
     if (instance) {
+      // Another page on this URL may share the item and own its store.
+      instance.weaverse = this
       instance.triggerUpdate()
     }
   }
@@ -388,6 +392,9 @@ function createWeaverseInstance(
     const weaverse = isReused
       ? existing
       : new WeaverseHydrogen(normalizedParams)
+    // Reused instances too: another page sharing a global section may have
+    // rebound its items since. Must run before `refreshStudio`.
+    rebindPageItems(weaverse)
     runtimeWindow.__weaverses[normalizedParams.pageId] = weaverse
     if (weaverse.isDesignMode) {
       weaverse.requestInfo = normalizedParams.requestInfo
