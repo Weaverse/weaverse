@@ -528,6 +528,8 @@ export declare let isIframe: boolean;
 
 export declare function serveAgentsMd(input: ServeAgentsMdOptions): Promise<Response>;
 
+export declare function toThemeRoutes(templates: Record<string, string | undefined>, overrides?: ThemeRoutes): ThemeRoutes;
+
 export { useChildInstances } from '@weaverse/react';
 
 export { useItemInstance } from '@weaverse/react';
