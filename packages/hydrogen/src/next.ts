@@ -82,6 +82,7 @@ export {
 export type { WeaverseComponentProps } from './types'
 export { WeaverseError, WeaverseLoadError } from './types'
 export { generateDataFromSchema } from './utils'
+export { toThemeRoutes } from './utils/theme-routes'
 export {
   type CreateTranslateSources,
   createTranslate,

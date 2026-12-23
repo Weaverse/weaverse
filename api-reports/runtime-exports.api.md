@@ -100,6 +100,7 @@
     "interpolate",
     "isBrowser",
     "isIframe",
+    "toThemeRoutes",
     "useChildInstances",
     "useItemInstance",
     "useParentInstance",
