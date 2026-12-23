@@ -1,6 +1,7 @@
 import { Weaverse, type WeaverseItemStore } from '@weaverse/core'
 import { useContext } from 'react'
 import { WeaverseContext, WeaverseItemContext } from './context'
+import { findItemByType } from './utils/item-tree'
 
 export type { DataContext } from './utils/data-connector'
 // Re-export the data connector utilities
@@ -63,15 +64,21 @@ export function useWeaverse<T = Weaverse>() {
 }
 
 /**
- * Returns a Weaverse item instance by ID, or the current rendered item when no
- * ID is provided.
+ * Returns a Weaverse item instance by ID or by component type, or the current
+ * rendered item when called without an argument.
  *
  * The item store exposes `data` (always includes `id` and `type`),
  * `setData(update)` to merge an update and re-render, `triggerUpdate()` to
  * re-render without changing data, `_id`, and `_element` (the DOM node, when
  * mounted).
  *
- * @param id - Optional item ID to look up.
+ * A type is looked up on the current page only. When several items have it, the
+ * first one in display order is returned. Items hidden in Studio count too.
+ *
+ * The hook doesn't subscribe to the item: the calling component doesn't
+ * re-render when the item's data changes.
+ *
+ * @param lookup - Item ID, `{ id }`, or `{ type }`.
  * @returns The matching item instance, or `null` when it is unavailable.
  *
  * @category Hooks
@@ -109,6 +116,18 @@ export function useWeaverse<T = Weaverse>() {
  * }
  * ```
  *
+ * Read the settings of another section on the page by its type:
+ * ```tsx
+ * import { useItemInstance } from '@weaverse/hydrogen/react-router' // or '@weaverse/hydrogen/next'
+ *
+ * export function FiltersDrawer() {
+ *   let filters = useItemInstance({ type: 'collection-filters' })
+ *   let showCount = filters?.data.showCount ?? true
+ *
+ *   return <Filters showCount={showCount} />
+ * }
+ * ```
+ *
  * Find the closest Weaverse item from a DOM node. Weaverse renders each item
  * with a `data-wv-id` attribute:
  * ```tsx
@@ -130,8 +149,32 @@ export function useWeaverse<T = Weaverse>() {
  * }
  * ```
  */
-export let useItemInstance = (id?: string) => {
+export let useItemInstance = (
+  lookup?:
+    | string
+    | {
+        /** Item ID to look up. */
+        id: string
+        /** Not allowed together with `id`. */
+        type?: never
+      }
+    | {
+        /** Component type to look up on the current page. */
+        type: string
+        /** Not allowed together with `type`. */
+        id?: never
+      }
+) => {
   let { id: currentId } = useContext(WeaverseItemContext)
+  let context = useContext(WeaverseContext)
+  let query = typeof lookup === 'string' ? { id: lookup } : lookup
+
+  if (query?.type !== undefined) {
+    // A page without this type is normal: don't log.
+    return findItemByType(context, query.type)
+  }
+
+  let id = query?.id
   let instance = Weaverse.itemInstances.get(id || currentId)
   if (!instance) {
     console.log(`Item instance ${id} not found`)

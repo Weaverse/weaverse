@@ -35,6 +35,7 @@ src/
 ```typescript
 useWeaverse<T>()           // Get Weaverse instance from context
 useItemInstance(id?)       // Get WeaverseItemStore by ID (current if no ID)
+useItemInstance({ type })  // First item of a type on the current page, or null
 useParentInstance()        // Get parent item instance
 useChildInstances(id?)     // Get all child item instances
 ```
