@@ -22,7 +22,7 @@ import type {
   WeaverseCoreParams,
   WeaverseProjectDataType,
 } from './types'
-import { merge } from './utils'
+import { isReactNative, merge } from './utils'
 import { EventEmitter } from './utils/event-emitter'
 
 /** Holds the mutable runtime state for one rendered Weaverse element. */
@@ -42,7 +42,7 @@ export class WeaverseItemStore extends EventEmitter {
     const { type, id } = initialData || {}
     this.weaverse = weaverse
     if (id && type) {
-      Weaverse.itemInstances.set(id, this)
+      weaverse.itemInstances.set(id, this)
       Object.assign(this._store, initialData)
     } else {
       throw new Error(
@@ -108,8 +108,22 @@ export class Weaverse extends EventEmitter {
   /** The DOM node containing the rendered project, if mounted. */
   contentRootElement: HTMLElement | null = null
 
-  /** Item stores keyed by element identifier. */
+  /**
+   * Item stores keyed by element identifier, shared by every runtime in the
+   * browser. Server runtimes don't use it: read `itemInstances` from the
+   * runtime instead.
+   */
   static itemInstances = new Map()
+
+  /**
+   * Item stores of a runtime created on the server. Concurrent requests render
+   * pages with the same item ids, so sharing stores there would mix their data.
+   * A field, so that it exists before the constructor calls `initProject()`.
+   */
+  private readonly serverItemInstances =
+    typeof window === 'undefined' && !isReactNative
+      ? new Map<string, any>()
+      : undefined
 
   /** Base URL of the Weaverse Studio host. */
   weaverseHost = 'https://studio.weaverse.io'
@@ -170,7 +184,7 @@ export class Weaverse extends EventEmitter {
   /** Creates or updates an item store for every serialized project item. */
   initProject = () => {
     const { data } = this
-    const itemInstances = Weaverse.itemInstances
+    const { itemInstances } = this
     if (data?.items) {
       // data.items.forEach((item) => {
       //   let itemInstance = itemInstances.get(item.id)
@@ -191,9 +205,9 @@ export class Weaverse extends EventEmitter {
     }
   }
 
-  /** Item stores keyed by element identifier. */
+  /** Item stores of this runtime, keyed by element identifier. */
   get itemInstances() {
-    return Weaverse.itemInstances
+    return this.serverItemInstances ?? Weaverse.itemInstances
   }
 
   /** Creates an item store for serialized element data. */
@@ -217,7 +231,7 @@ export class Weaverse extends EventEmitter {
 
   /** Notifies subscribers of every registered item store. */
   refreshAllItems() {
-    for (const item of Weaverse.itemInstances.values()) {
+    for (const item of this.itemInstances.values()) {
       item.triggerUpdate()
     }
   }
