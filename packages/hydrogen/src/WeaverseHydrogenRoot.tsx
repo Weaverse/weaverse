@@ -53,6 +53,7 @@ import {
   pickWeaverseData,
   type WeaverseDataValue,
 } from './utils/pick-weaverse-data'
+import { rebindPageItems } from './utils/rebind-page-items'
 import { normalizeRequestInfo } from './utils/studio-request-info'
 import { syncReusedInstance } from './utils/sync-reused-instance'
 import { TranslationStore } from './utils/translation-store'
@@ -388,6 +389,9 @@ function createWeaverseInstance(
     const weaverse = isReused
       ? existing
       : new WeaverseHydrogen(normalizedParams)
+    // Reused instances too: another page sharing a global section may have
+    // rebound its items since. Must run before `refreshStudio`.
+    rebindPageItems(weaverse)
     runtimeWindow.__weaverses[normalizedParams.pageId] = weaverse
     if (weaverse.isDesignMode) {
       weaverse.requestInfo = normalizedParams.requestInfo
