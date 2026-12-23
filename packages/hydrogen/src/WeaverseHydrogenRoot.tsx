@@ -303,6 +303,7 @@ export class WeaverseHydrogen extends Weaverse {
     this.translationMap = translationMap
     this.translationLocale = locale
     this.translationLanguageId = languageId
+    rebindPageItems(this)
     // Invalidate all item snapshot caches and trigger re-render
     this.refreshAllItems()
   }
@@ -328,6 +329,8 @@ export class WeaverseHydrogen extends Weaverse {
     // Trigger re-render for this specific item
     const instance = this.itemInstances.get(itemId)
     if (instance) {
+      // Another page on this URL may share the item and own its store.
+      instance.weaverse = this
       instance.triggerUpdate()
     }
   }

@@ -40,7 +40,7 @@ function getRuntimeWindow(): Window | undefined {
 function getRenderablePage(
   data: WeaverseNextLoaderData
 ): WeaverseNextRenderablePage {
-  let { page } = data
+  let page = data.page
   let rootId =
     page.rootId ??
     page.items.find((item) => item.type === 'main')?.id ??
@@ -196,7 +196,7 @@ export class WeaverseNextRuntime extends Weaverse {
   constructor(config: WeaverseNextRuntimeConfig) {
     let { client, data } = config
     let page = getRenderablePage(data)
-    let { configs } = data
+    let configs = data.configs
     let requestContext = client?.requestContext
     let isDesignMode = resolveModeFlag(config, 'isDesignMode')
     let isPreviewMode = resolveModeFlag(config, 'isPreviewMode')
@@ -286,6 +286,7 @@ export class WeaverseNextRuntime extends Weaverse {
     this.translationMap = map
     this.translationLocale = locale
     this.translationLanguageId = languageId
+    rebindPageItems(this)
     this.refreshAllItems()
   }
 
@@ -310,6 +311,8 @@ export class WeaverseNextRuntime extends Weaverse {
     }
     let instance = this.itemInstances.get(itemId)
     if (instance) {
+      // Another page may share the item and own its store.
+      instance.weaverse = this
       instance.triggerUpdate()
     }
   }
@@ -395,7 +398,7 @@ export function createWeaverseNextRuntime(
   let requestKey = getRuntimeKey(page.id, requestInfo)
 
   if (existing?.__weaverseNextRequestKey === requestKey) {
-    let { configs } = config.data
+    let configs = config.data.configs
     let nextIsDesignMode = resolveModeFlag(config, 'isDesignMode')
     let nextIsPreviewMode = resolveModeFlag(config, 'isPreviewMode')
     let nextIsRevisionPreview = resolveModeFlag(config, 'isRevisionPreview')

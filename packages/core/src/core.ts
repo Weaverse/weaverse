@@ -116,14 +116,14 @@ export class Weaverse extends EventEmitter {
   static itemInstances = new Map()
 
   /**
-   * Item stores of a runtime created on the server. Concurrent requests render
-   * pages with the same item ids, so sharing stores there would mix their data.
-   * A field, so that it exists before the constructor calls `initProject()`.
+   * Item stores of this runtime, keyed by element identifier. Browser runtimes
+   * share one map. Server runtimes each get their own: concurrent requests
+   * render pages with the same item ids, and sharing would mix their data.
    */
-  private readonly serverItemInstances =
+  readonly itemInstances: Map<any, any> =
     typeof window === 'undefined' && !isReactNative
-      ? new Map<string, any>()
-      : undefined
+      ? new Map()
+      : Weaverse.itemInstances
 
   /** Base URL of the Weaverse Studio host. */
   weaverseHost = 'https://studio.weaverse.io'
@@ -203,11 +203,6 @@ export class Weaverse extends EventEmitter {
         }
       }
     }
-  }
-
-  /** Item stores of this runtime, keyed by element identifier. */
-  get itemInstances() {
-    return this.serverItemInstances ?? Weaverse.itemInstances
   }
 
   /** Creates an item store for serialized element data. */

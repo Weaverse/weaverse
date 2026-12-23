@@ -156,6 +156,58 @@ describe('URL change on the same page', () => {
     expect(container.querySelector('h2')?.textContent).toBe('Bonjour')
   })
 
+  it('should_show_a_layout_translation_edit_when_the_page_inside_shares_its_section', async () => {
+    await act(async () => {
+      root.render(
+        <Layout>
+          <WeaverseHydrogenRoot
+            components={COMPONENTS}
+            data={makePage('layout', 'title')}
+          />
+          <WeaverseHydrogenRoot
+            components={COMPONENTS}
+            data={makePage('product', 'title')}
+          />
+        </Layout>
+      )
+    })
+
+    await act(async () => {
+      getRuntime('layout').updateTranslation(
+        'title',
+        'text',
+        'Hello',
+        'Bonjour'
+      )
+    })
+
+    let texts = [...container.querySelectorAll('h2')].map((h) => h.textContent)
+    expect(texts).toEqual(['Bonjour', 'Bonjour'])
+  })
+
+  it('should_restore_the_draft_of_an_unpublished_section_when_the_url_changed', async () => {
+    await renderPage('/products/jacket?Size=S')
+    // Studio registers a new section that the page payload doesn't have yet.
+    let section = getRuntime('product').createItemInstance({
+      id: 'unpublished',
+      type: 'rebind-title',
+      text: 'Hello',
+    })
+    await renderPage('/products/jacket?Size=M')
+
+    getRuntime('product').setTranslationSidecar(
+      {
+        unpublished: {
+          text: { originalValue: 'Hello', translatedValue: 'Salut' },
+        },
+      },
+      'fr-fr',
+      'lang-fr'
+    )
+
+    expect(section.getSnapShot().text).toBe('Salut')
+  })
+
   it('should_keep_the_same_item_store_when_the_url_changes', async () => {
     await renderPage('/products/jacket?Size=S')
     let store = getRuntime('product').itemInstances.get('title')

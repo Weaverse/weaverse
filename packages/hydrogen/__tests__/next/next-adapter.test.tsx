@@ -1674,6 +1674,34 @@ describe('Studio runtime contract', () => {
     expect(frItem?.getSnapShot().text).toBe('Bonjour FR')
     vi.stubGlobal('window', previousWindow)
   })
+
+  it('should_show_a_translation_edit_when_returning_to_a_page_that_shares_a_section', () => {
+    let previousWindow = globalThis.window
+    vi.stubGlobal('window', {})
+    function openPage(id: string) {
+      return createWeaverseNextRuntime({
+        client: makeClient({
+          requestContext: { isDesignMode: true, pathname: `/${id}` },
+        }),
+        data: {
+          page: {
+            id,
+            rootId: 'shared-hero',
+            items: [{ id: 'shared-hero', type: 'hero', data: { text: 'Hi' } }],
+          },
+        },
+      })
+    }
+    openPage('shared-a')
+    openPage('shared-b')
+    let runtime = openPage('shared-a')
+
+    runtime.updateTranslation('shared-hero', 'text', 'Hi', 'Salut')
+
+    let item = runtime.itemInstances.get('shared-hero')
+    expect(item?.getSnapShot().text).toBe('Salut')
+    vi.stubGlobal('window', previousWindow)
+  })
 })
 
 // ─── 7. Multi-runtime / nested instance selection ─────────────────────
