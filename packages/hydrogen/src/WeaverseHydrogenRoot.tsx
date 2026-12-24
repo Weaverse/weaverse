@@ -49,6 +49,8 @@ import type {
 } from './types'
 import { hasWeaverseStudio } from './types'
 import { generateDataFromSchema } from './utils'
+import { forgetDefinitions } from './utils/forget-definitions'
+import { isDevelopment } from './utils/is-development'
 import {
   pickWeaverseData,
   type WeaverseDataValue,
@@ -421,12 +423,6 @@ const StudioConnect = memo(() => {
   return null
 })
 
-/**
- * Component lists already pushed into the element registry. Registration is
- * idempotent (the registry checks `has(type)`), but walking the full list
- * allocates and loops on every render — theme component arrays are
- * module-level constants, so register each list identity once.
- */
 const registeredComponentLists = new WeakSet<WeaverseComponent[]>()
 
 function RenderRoot(props: {
@@ -435,6 +431,10 @@ function RenderRoot(props: {
   dataContext?: Record<string, any>
 }) {
   const { data, components, dataContext } = props
+  if (isDevelopment()) {
+    forgetDefinitions(components)
+    registeredComponentLists.delete(components)
+  }
   if (!registeredComponentLists.has(components)) {
     for (const comp of [...components, ...defaultComponents]) {
       if (comp?.schema?.type) {
