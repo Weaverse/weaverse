@@ -82,12 +82,10 @@ and image defaults without a focal point remain accepted. `createSchema` reports
 authoring problems in development, while `parseSchema` rejects invalid schemas.
 This does not validate arbitrary persisted data or component preset values.
 
-Release the updated Schema package and the Core/React/Hydrogen package group
-before consumers adopt this contract; update the usual dependency pins as part
-of that release. The Studio UI is tracked in
-[builder#3043](https://github.com/Weaverse/builder/issues/3043), and Pilot rendering
-examples in [pilot#176](https://github.com/Weaverse/pilot/issues/176). Upgrading the
-SDK alone does not add editor controls or change theme rendering.
+In Studio, merchants set the point with **Change → Set focal point** on an image
+input. Upgrading the SDK alone does not change how a theme renders images. Pilot's
+[`Image` component](https://github.com/Weaverse/pilot/blob/main/app/components/image.tsx)
+is a complete example.
 
 ## Installation
 
