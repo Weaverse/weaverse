@@ -1,7 +1,6 @@
 import { Weaverse } from '@weaverse/react'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type * as ReactRouter from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createWeaverseNextClient,
@@ -20,7 +19,7 @@ vi.mock('@weaverse/core', () => import('../../core/src/index'))
 vi.mock('@weaverse/react', () => import('../../react/src/index'))
 
 vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof ReactRouter>()),
+  ...(await importOriginal<object>()),
   useLoaderData: () => undefined,
   useLocation: () => ({ pathname: '/', search: '' }),
   useMatches: () => [],
