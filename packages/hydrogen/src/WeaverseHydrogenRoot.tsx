@@ -49,6 +49,8 @@ import type {
 } from './types'
 import { hasWeaverseStudio } from './types'
 import { generateDataFromSchema } from './utils'
+import { forgetDefinitions } from './utils/forget-definitions'
+import { isDevelopment } from './utils/is-development'
 import {
   pickWeaverseData,
   type WeaverseDataValue,
@@ -64,23 +66,6 @@ import {
   useThemeSettingsStore,
 } from './utils/use-theme-settings-store'
 
-/*
-=== IMPORTANT DESIGN PRINCIPLE ===
-CONSTRUCTOR TIMING AND DEFERRED PROCESSING
-
-When working with React component systems and registries:
-- Keep constructors SIMPLE - don't do heavy work in them
-- Defer processing until RENDER TIME, not initialization
-- Avoid registry lookups during object construction (components may not be registered yet)
-- Simple code is more reliable than complex upfront optimization
-- Respect the initialization sequence: registration → instance creation → rendering
-
-History: Attempting to do schema processing in the constructor (commit 495e1220) broke
-the pilot template because it tried to access the component registry before components were registered.
-The fix was to defer that work until the component is actually rendered.
-====================================
-*/
-
 /**
  * Runtime store for one rendered Hydrogen component instance.
  *
@@ -90,10 +75,6 @@ export class WeaverseHydrogenItem extends WeaverseItemStore {
   /** Owning Hydrogen runtime instance. */
   declare weaverse: WeaverseHydrogen
 
-  /**
-   * Cached merged snapshot (base + translations).
-   * Reset to `null` whenever `_store` or the item's translation entry changes.
-   */
   private _cachedSnapshot: ElementData | null = null
   private _snapshotStoreRef: ElementData | null = null
   private _snapshotTranslationRef: TranslationItemEntry | null = null
@@ -173,12 +154,10 @@ export class WeaverseHydrogenItem extends WeaverseItemStore {
     const base = this._store
     const translations = this.weaverse.translationMap?.[this._id]
 
-    // No translations → return base directly (fast path)
     if (!translations) {
       return base
     }
 
-    // Check if cache is still valid (same _store ref + same translation entry ref)
     if (
       this._cachedSnapshot &&
       this._snapshotStoreRef === base &&
@@ -187,7 +166,6 @@ export class WeaverseHydrogenItem extends WeaverseItemStore {
       return this._cachedSnapshot
     }
 
-    // Build merged snapshot
     const merged = { ...base }
     for (const [key, entry] of Object.entries(translations)) {
       if (entry.translatedValue !== undefined) {
@@ -242,7 +220,6 @@ export class WeaverseHydrogen extends Weaverse {
   /** Registered component definitions indexed by component type. */
   declare static elementRegistry: Map<string, HydrogenElement>
 
-  // ─── Translation sidecar (design mode only) ────────────────────────
   /**
    * Translation map received from the builder in design mode.
    * Keyed by item ID, each entry maps field names to translated values.
@@ -262,7 +239,6 @@ export class WeaverseHydrogen extends Weaverse {
     this.internal = internal
     this.pageId = pageId
     this.requestInfo = requestInfo
-    // Assign configuration properties
     this.projectId = params.projectId
     this.weaverseHost = params.weaverseHost
     this.weaverseApiBase = params.weaverseApiBase
@@ -272,7 +248,6 @@ export class WeaverseHydrogen extends Weaverse {
     this.isRevisionPreview = params.isRevisionPreview ?? false
     this.sectionType = params.sectionType || ''
 
-    // Extract translation sidecar from page data if present (design mode)
     this.extractTranslationSidecar()
   }
 
@@ -304,7 +279,6 @@ export class WeaverseHydrogen extends Weaverse {
     this.translationLocale = locale
     this.translationLanguageId = languageId
     rebindPageItems(this)
-    // Invalidate all item snapshot caches and trigger re-render
     this.refreshAllItems()
   }
 
@@ -321,15 +295,12 @@ export class WeaverseHydrogen extends Weaverse {
     if (!this.translationMap[itemId]) {
       this.translationMap[itemId] = {}
     }
-    // Create a new entry reference so getSnapShot detects the change
     this.translationMap[itemId] = {
       ...this.translationMap[itemId],
       [key]: { originalValue, translatedValue },
     }
-    // Trigger re-render for this specific item
     const instance = this.itemInstances.get(itemId)
     if (instance) {
-      // Another page on this URL may share the item and own its store.
       instance.weaverse = this
       instance.triggerUpdate()
     }
@@ -383,8 +354,6 @@ function createWeaverseInstance(
     }
     runtimeWindow.__weaverses = runtimeWindow.__weaverses || {}
     const existing = runtimeWindow.__weaverses[normalizedParams.pageId]
-    // Reuse the instance only while the browser stays on the same URL —
-    // navigation to a different pathname/search builds a fresh instance.
     const isReused =
       existing?.requestInfo?.pathname ===
         normalizedParams.requestInfo.pathname &&
@@ -402,8 +371,6 @@ function createWeaverseInstance(
         window.weaverseStudio.refreshStudio(normalizedParams)
       }
     } else if (isReused) {
-      // Same-URL revalidation in live/preview mode: the reused instance
-      // must adopt the fresh loader payload (see syncReusedInstance).
       syncReusedInstance(weaverse, normalizedParams)
     }
     return weaverse
@@ -421,12 +388,6 @@ const StudioConnect = memo(() => {
   return null
 })
 
-/**
- * Component lists already pushed into the element registry. Registration is
- * idempotent (the registry checks `has(type)`), but walking the full list
- * allocates and loops on every render — theme component arrays are
- * module-level constants, so register each list identity once.
- */
 const registeredComponentLists = new WeakSet<WeaverseComponent[]>()
 
 function RenderRoot(props: {
@@ -435,6 +396,10 @@ function RenderRoot(props: {
   dataContext?: Record<string, any>
 }) {
   const { data, components, dataContext } = props
+  if (isDevelopment()) {
+    forgetDefinitions(components)
+    registeredComponentLists.delete(components)
+  }
   if (!registeredComponentLists.has(components)) {
     for (const comp of [...components, ...defaultComponents]) {
       if (comp?.schema?.type) {
@@ -449,8 +414,6 @@ function RenderRoot(props: {
     registeredComponentLists.add(components)
   }
   const { page, configs, project, pageAssignment } = data || {}
-
-  // Keep original page data - processing will happen at component level in renderer
 
   const weaverse = createWeaverseInstance({
     ...configs,
@@ -570,29 +533,17 @@ export const WeaverseHydrogenRoot = memo(
   }: WeaverseHydrogenRootProps) => {
     const matches = useMatches()
 
-    // Flat route-keyed data context for data-connector template resolution
-    // (e.g. {{root.layout.shop.name}}). Legitimately needs all matches;
-    // memoized so same-matches re-renders don't allocate a fresh context.
     const enhancedDataContext = useMemo(
       () => createWeaverseDataContext(matches),
       [matches]
     )
 
-    // Route-scoped weaverseData lookup. `useLoaderData()` returns the
-    // closest route's loader data, which is what makes nested layout +
-    // child routes work — each <WeaverseHydrogenRoot> instance resolves
-    // to its own route's weaverseData. See pickWeaverseData() for the
-    // three-tier fallback policy.
     const ownLoaderData = useLoaderData() as unknown
     const weaverseData = useMemo(
       () => pickWeaverseData(dataProp, ownLoaderData, matches),
       [dataProp, ownLoaderData, matches]
     )
 
-    // Explicit `data={null}` is the documented signal for "suppress rendering"
-    // (e.g. a route conditionally disables Weaverse without unmounting the
-    // component). This is distinct from auto-resolution returning `null`,
-    // which means "data was expected but not found" — the error path below.
     if (dataProp === null) {
       return null
     }
@@ -725,10 +676,6 @@ export function withWeaverse(
   }
 }
 
-/**
- * Internal hook to read staticContent and merchantOverrides from root loader data.
- * Similar pattern to useThemeSettingsStore – reads from the 'root' route loader.
- */
 function useTranslationData(): {
   staticContent: Record<string, unknown>
   merchantOverrides?: Record<string, unknown>
